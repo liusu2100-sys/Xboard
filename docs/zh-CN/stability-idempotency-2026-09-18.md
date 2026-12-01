@@ -1,6 +1,6 @@
 # 稳定性与幂等优化变更记录
 
-本文记录 2026-09-18 完成的订单、优惠券、卡密、返佣、Docker 调度、设备上报、依赖安全和自动化测试优化。部署或回滚时应以本文为准，不要只替换单个控制器。
+本文记录 2026-09-18 完成的订单、优惠券、卡密、返佣、Docker 调度、设备上报、依赖安全和自动化测试优化，以及第 9 节的 2026-12-02 易支付 V1 专项修复。部署或回滚时应以本文为准，不要只替换单个控制器。
 
 ## 1. 资金链路
 
@@ -147,3 +147,61 @@ docker compose restart horizon scheduler ws-server
 4. 回滚后再启动旧进程。
 
 生产数据库回滚前必须备份。不要在新代码仍运行时删除上述字段，否则取消订单和返佣任务会报错。
+
+## 9. 易支付 V1 回调加固（2026-12-02）
+
+### 9.1 修改范围
+
+独立修复最初位于 `plugins/Epay`，在 2026-12-02 远程代码整合时迁入新版核心插件目录 `plugins-core/Epay`。源码版本从 `1.0.0` 升至 `1.0.1`，继续使用易支付 V1 的 MD5 协议。此专项修复无需数据库迁移或新增支付配置字段。
+
+| 文件 | 改动 |
+| --- | --- |
+| `plugins-core/Epay/Plugin.php` | 下单参数、网关地址、签名与回调校验 |
+| `plugins-core/Epay/config.json` | 版本升至 `1.0.1` 并更新描述 |
+| `tests/Unit/EpayPluginTest.php` | 独立内存数据库回归测试 |
+| 本文 | 修复、验证与部署追踪 |
+
+### 9.2 回调处理
+
+- 拒绝空密钥、无效商户配置、非数组通知、嵌套参数和缺少交易号或签名的通知。
+- 只接受 `TRADE_SUCCESS`，核对通知 `pid` 与配置一致，并验证 MD5 签名格式和算法。为兼容旧网关，未提供 `sign_type` 时仍按 MD5 处理。
+- 使用 `hash_equals()` 比较签名；签名成功后才查询订单。
+- 订单必须存在，且 `payment_id` 必须与当前支付配置的 ID 一致。该 ID 由 `PaymentService` 注入，管理员无需手填。
+- 通知金额必须与订单 `total_amount + handling_amount` 完全一致，空手续费按 0 处理；缺少金额、零金额、负数、多余小数位、科学计数法及整数溢出均被拒绝。
+- 回调金额通过十进制字符串精确转换为分，不经过浮点运算。
+- 插件只验证并返回订单号与平台交易号，订单状态与重复回调仍交由已有的 `OrderService::paid()` 幂等流程处理。
+
+### 9.3 协议兼容
+
+依据[易支付 V1 接口文档](https://pay.xr876.cn/doc/v1_legacy_api.html)，下单与回调使用相同的规范签名方法：按参数名 ASCII 顺序排列，排除 `sign`、`sign_type`、空字符串和 `null`，保留 `0`，直接拼接原始参数值。移除原有 `stripslashes()`，避免名称或扩展字段中的反斜杠被修改。全局 HTTP 中间件将空字符串转换为 `null` 后，空可选字段也能正常验签。
+
+下单金额按整数分格式化为固定两位小数；规范化网关尾斜杠，避免生成 `//submit.php`；无效商户配置、订单参数或网关协议会明确报错。
+
+### 9.4 验证结果
+
+先在旧实现上确认三个回归用例失败：未付款通知被接受、通知金额不符被接受、合法空可选参数导致验签失败。修复后：
+
+- Epay 专项：40 项测试、49 个断言通过。
+- 当前分支全量后端：50 项测试、89 个断言通过，包含现有财务幂等与订阅兼容测试。
+- 修改的 PHP 文件语法检查通过。
+
+专项测试使用虚构商户密钥和独立 SQLite 内存数据库，不启动业务应用或访问真实支付平台。全量测试也显式指定内存数据库、内存缓存和同步队列：
+
+```bash
+APP_ENV=testing DB_CONNECTION=sqlite DB_DATABASE=:memory: \
+CACHE_STORE=array CACHE_DRIVER=array QUEUE_CONNECTION=sync \
+SESSION_DRIVER=array MAIL_MAILER=array \
+/www/server/php/82/bin/php vendor/bin/phpunit
+```
+
+### 9.5 部署与整合
+
+独立修复起于 `codex/project-snapshot-2026-11-18` 工作区，原始源码保存在 `backup/pre-upstream-20261202`。本轮已迁入 `integration/xboard-custom-20261202` 的 `plugins-core/Epay/`，专项测试也已适配核心插件加载路径。完整整合验证见[本轮记录](./upstream-integration-2026-12-02.md)。
+
+部署时同步 `Plugin.php` 与 `config.json`。使用后台插件升级流程时，新版本 `1.0.1` 高于原有 `1.0.0`；使用 Octane 的环境需要重载工作进程才能确保新代码生效：
+
+```bash
+docker exec wwwxboardcom-web-1 php artisan octane:reload
+```
+
+本次未改变商户密钥、业务数据库或订单状态，未进行真实支付。部署后仍需在目标环境实测下单、支付异步通知、手续费和订单回跳。
