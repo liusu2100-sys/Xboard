@@ -28,7 +28,7 @@
 
 ## 自动化与二维码验证
 
-- PHP 8.2.36 下全部后端测试：102 项、305 个断言通过。
+- PHP 8.2.36 下最终全部后端测试：103 项、306 个断言通过。
 - 其中 Epay 专项覆盖成功状态、商户、签名、金额及手续费、支付配置、重复通知和恶意参数。
 - 新增 `tests/Feature/SubscriptionQrCodeTest.php`，覆盖 13 种目标格式、域名回退、Shadowrocket/Hiddify 导入编码和缓存隔离。
 - Flavor 与 Rocket 的 `npm ci`、`npm run build` 均通过。
@@ -65,3 +65,13 @@
 恢复时使用 `backup/pre-upstream-20261202` 配合私有目录中的旧 vendor、编排、主题和升级前数据库，保持代码、依赖与表结构一致。备份环境文件含业务密钥，不应纳入 Git、插件包或镜像。
 
 最终需核对首页、管理员后台、静态资源、用户鉴权和 EpayV2 回跳；真实支付回调及手机客户端导入不能由单元测试代替。
+
+## 运行验证发现的队列兼容问题
+
+首次当前目录合并提交为 `eec3acd`，源代码与数据库迁移均成功，首页、后台、主题资源和支付回跳验证正常，但实际启动队列发现旧 Horizon 的 `horizon:work` 缺少新 Laravel 所需的 `stop-when-empty-for` 参数。该问题已由[官方 Horizon 修复](https://github.com/laravel/horizon/commit/be74bc4)处理。
+
+将 `laravel/horizon` 最低约束升为 `^5.47`，最终锁定 `v5.52.0`，Laravel 主框架仍为 `v12.73.0`。新增 `tests/Feature/HorizonWorkerCompatibilityTest.php`，在独立 Redis 上实际启动一次空队列，确认旧依赖下失败、升级后正常退出，避免仅依赖 `horizon:status` 误判工作进程健康。
+
+依赖审计另发现四个 Symfony 包受 2026-11-25 公告影响；在现有版本约束内更新 HTTP Client、HTTP Kernel、Mailer、Routing 及必要关联项，最终 Composer 审计为 0 条安全公告、0 个废弃包。版本明细与审计结果保存在独立目录 `verification/`。
+
+最终测试镜像按更新后的锁文件重新构建，不直接修改 vendor 中的第三方源码。当前目录应用同一套依赖，随后重新启动本项目服务并验证队列工作进程。
