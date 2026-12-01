@@ -1,8 +1,10 @@
 *
 !.gitignore
-!AlipayF2f/
-!Btcpay
-!Coinbase
-!Epay
-!Mgate
-!Telegram
+!EpayV2/
+!EpayV2/Plugin.php
+!EpayV2/config.json
+!EpayV2/README.md
+!EpayV2/Library/
+!EpayV2/Library/EpayV2Client.php
+!EpayV2/routes/
+!EpayV2/routes/api.php

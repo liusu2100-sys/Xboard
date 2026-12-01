@@ -4,6 +4,7 @@ namespace App\Http\Controllers\V2\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Ticket;
+use App\Models\User;
 use App\Services\TicketService;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\Request;
@@ -55,6 +56,7 @@ class TicketController extends Controller
         if (!$ticket) {
             return $this->fail([400202, '工单不存在']);
         }
+        $ticket->messages->each(fn($msg) => $msg->setRelation('ticket', $ticket));
         $result = $ticket->toArray();
         $result['user'] = UserController::transformUserData($ticket->user);
 
@@ -75,9 +77,9 @@ class TicketController extends Controller
             ->when($request->has('reply_status'), function ($query) use ($request) {
                 $query->whereIn('reply_status', $request->input('reply_status'));
             })
-            ->when($request->has('email'), function ($query) use ($request) {
+            ->when($request->filled('email'), function ($query) use ($request) {
                 $query->whereHas('user', function ($q) use ($request) {
-                    $q->where('email', $request->input('email'));
+                    $q->where('email', User::normalizeEmail($request->input('email')));
                 });
             });
 
@@ -144,11 +146,12 @@ class TicketController extends Controller
         $ticket = Ticket::with([
             'user',
             'messages' => function ($query) {
-                $query->with(['user']); // 如果需要用户信息
+                $query->with(['user']);
             }
         ])->findOrFail($ticketId);
 
-        // 自动包含 is_me 属性
+        $ticket->messages->each(fn($msg) => $msg->setRelation('ticket', $ticket));
+
         return response()->json([
             'data' => $ticket
         ]);

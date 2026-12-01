@@ -1,0 +1,67 @@
+# 远程代码整合与测试记录
+
+本轮将 `liusu2100-sys/Xboard` 的最新 `master`（`d826a3b`）与当前项目定制合并，在当前项目目录建立 `integration/xboard-custom-20261202` 进行测试。远程 HEAD 与 11 月 20 日整合基线相同，因此复用本地保留的 `9ce297e` 六个模块提交，再加入近期插件修复和二维码回归测试。
+
+## 版本与备份
+
+- 原归档分支：`codex/project-snapshot-2026-11-18`，提交 `82d3496`。
+- 合并前源码备份：`backup/pre-upstream-20261202`，提交 `be9c516`，包含 Epay 1.0.1、EpayV2 和新增测试。
+- 独立准备目录：`/home/www/wwwroot/xboard-merge-20261202/upstream`。
+- 当前项目目录：`/home/www/wwwroot/www.xboard.com`。
+- 私有恢复资料：`/home/www/wwwroot/xboard-merge-20261202/backups/pre-merge`，含数据库导出、环境、编排、旧 vendor 与运行主题；目录权限为 700。
+- 管理后台子模块固定为 `ef5f43da335092cbff8fdf0ad7ff9b4d92d7d0d7`。
+
+当前目录的合并提交保留原源码备份和候选整合历史两条父线。原归档分支和旧整合分支保留，未推送远程或合入远程 `master`。
+
+## 合并取舍
+
+| 模块 | 结果 |
+| --- | --- |
+| 认证与支付框架 | 保留远程邮箱身份、订阅 Token、支付方法绑定及核心插件优先加载修复 |
+| 财务与营销 | 复用订单、优惠券、卡密、返佣幂等及余额抵扣后的返佣计算 |
+| 设备与节点 | 保留 HTTP、WebSocket、机器模式及设备流量明细适配 |
+| 订阅 | 保留 XHTTP/ECH、Mihomo DNS、Reality 指纹和 Sing-box 模板兼容 |
+| Epay V1 | 完整合入 1.0.1 修复，部署路径为 `plugins-core/Epay`，测试显式加载核心插件 |
+| EpayV2 | 保留为 `plugins/EpayV2` 用户插件，明确纳入 Git 与镜像交付；密钥仍保存在环境数据库 |
+| 主题 | Flavor、Rocket 源码及扫码修复保持原样，两套主题重新构建并同步运行资源 |
+| Docker | 保留复制当前检出源码的构建方式，精确放行 EpayV2，排除环境文件、SQL 备份和插件安装包 |
+
+## 自动化与二维码验证
+
+- PHP 8.2.36 下全部后端测试：102 项、305 个断言通过。
+- 其中 Epay 专项覆盖成功状态、商户、签名、金额及手续费、支付配置、重复通知和恶意参数。
+- 新增 `tests/Feature/SubscriptionQrCodeTest.php`，覆盖 13 种目标格式、域名回退、Shadowrocket/Hiddify 导入编码和缓存隔离。
+- Flavor 与 Rocket 的 `npm ci`、`npm run build` 均通过。
+- 对 13 种目标、订阅及导入两种模式共 26 组内容，使用独立解码器验证后端 SVG 和前端降级二维码，共 52 次往返内容一致。
+- 原有二维码相关 10 个实现文件与合并前源码逐字节一致。
+
+二维码解码工具及结果保存在独立目录的 `tools/` 和 `verification/`，测试使用虚构订阅 Token。该结果证明图像内容可正确解码；实际手机客户端的唤起和扫描仍需按设备验证。
+
+## 数据库演练
+
+使用当前数据库的独立 MySQL 5.7.44 副本演练升级。本次待执行迁移只有：
+
+```text
+2026_05_30_000000_rename_refund_amount_to_surplus_credit
+2026_11_02_000001_normalize_user_email_identity
+```
+
+首次执行成功，第二次无待迁移项。12 张业务表的行数与归一化逐行指纹保持一致，覆盖用户、订单、支付、套餐、优惠券、卡密、邀请、工单等。比较时将 `refund_amount` 与 `surplus_credit` 视为同一字段，邮箱按新规范归一化，并排除更新时间和预期重置时间回填字段。
+
+当前项目切换代码后必须执行同样迁移，避免旧字段名与新代码混用。恢复旧代码时也必须配套恢复升级前数据库，不能只切分支。
+
+## 当前环境运行方式
+
+测试镜像为 `xboard-integration:merge-20261202`，PHP 8.2.36。标准 Dockerfile 的远程基础层下载停滞，本次通过独立 `Dockerfile.local-test` 复用已验证的本地运行镜像，清空镜像内旧应用后复制候选源码重新安装生产依赖。标准 Dockerfile 保持原有可移植构建方式。
+
+当前站点继续使用原 host 网络、7001 端口、现有 Redis 卷及独立 Web/Horizon/WebSocket 服务。当前编排使用 `docker-php-entrypoint` 执行已指定的角色命令，数据库迁移统一由维护步骤执行，避免多服务入口并发执行 `xboard:update` 或相互清理 PID 文件。
+
+本次不额外启动新的调度进程，现有调度配置保留；后续切换到统一 Supervisor 或单独 scheduler 时需确认只运行一份任务。
+
+## 恢复与验收
+
+切换前先停止本项目的 Web、Horizon、WebSocket，保存最后数据库导出；保留 Redis 容器和所有其他项目服务。源码合并后替换已验证的 vendor、更新管理后台子模块与运行主题，执行迁移，再启动本项目服务。
+
+恢复时使用 `backup/pre-upstream-20261202` 配合私有目录中的旧 vendor、编排、主题和升级前数据库，保持代码、依赖与表结构一致。备份环境文件含业务密钥，不应纳入 Git、插件包或镜像。
+
+最终需核对首页、管理员后台、静态资源、用户鉴权和 EpayV2 回跳；真实支付回调及手机客户端导入不能由单元测试代替。

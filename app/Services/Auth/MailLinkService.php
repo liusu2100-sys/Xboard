@@ -19,6 +19,8 @@ class MailLinkService
      */
     public function handleMailLink(string $email, ?string $redirect = null): array
     {
+        $email = User::normalizeEmail($email);
+
         if (!(int) admin_setting('login_with_mail_link_enable')) {
             return [false, [404, null]];
         }
@@ -63,7 +65,7 @@ class MailLinkService
             'subject' => __('Login to :name', [
                 'name' => admin_setting('app_name', 'XBoard')
             ]),
-            'template_name' => 'login',
+            'template_name' => 'mailLogin',
             'template_value' => [
                 'name' => admin_setting('app_name', 'XBoard'),
                 'link' => $link,

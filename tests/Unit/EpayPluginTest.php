@@ -43,6 +43,7 @@ class EpayPluginTest extends TestCase
             'handling_amount' => 250,
         ]);
 
+        require_once dirname(__DIR__, 2) . '/plugins-core/Epay/Plugin.php';
         $this->plugin = new Plugin('epay');
         $this->plugin->setConfig($this->config());
     }

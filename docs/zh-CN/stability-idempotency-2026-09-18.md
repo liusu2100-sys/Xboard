@@ -152,12 +152,12 @@ docker compose restart horizon scheduler ws-server
 
 ### 9.1 修改范围
 
-本次优化当前工作区的 `plugins/Epay`，源码版本从 `1.0.0` 升至 `1.0.1`，继续使用易支付 V1 的 MD5 协议。`EpayV2` 插件及其已生成的安装包不受影响，无需数据库迁移或新增支付配置字段。
+独立修复最初位于 `plugins/Epay`，在 2026-12-02 远程代码整合时迁入新版核心插件目录 `plugins-core/Epay`。源码版本从 `1.0.0` 升至 `1.0.1`，继续使用易支付 V1 的 MD5 协议。此专项修复无需数据库迁移或新增支付配置字段。
 
 | 文件 | 改动 |
 | --- | --- |
-| `plugins/Epay/Plugin.php` | 下单参数、网关地址、签名与回调校验 |
-| `plugins/Epay/config.json` | 版本升至 `1.0.1` 并更新描述 |
+| `plugins-core/Epay/Plugin.php` | 下单参数、网关地址、签名与回调校验 |
+| `plugins-core/Epay/config.json` | 版本升至 `1.0.1` 并更新描述 |
 | `tests/Unit/EpayPluginTest.php` | 独立内存数据库回归测试 |
 | 本文 | 修复、验证与部署追踪 |
 
@@ -196,7 +196,7 @@ SESSION_DRIVER=array MAIL_MAILER=array \
 
 ### 9.5 部署与整合
 
-本次修改位于 `codex/project-snapshot-2026-11-18` 工作区，尚未提交、推送或重载服务。后续合入 `integration/xboard-custom` 时，插件文件应迁移到该分支的 `plugins-core/Epay/`，测试路径保持不变。
+独立修复起于 `codex/project-snapshot-2026-11-18` 工作区，原始源码保存在 `backup/pre-upstream-20261202`。本轮已迁入 `integration/xboard-custom-20261202` 的 `plugins-core/Epay/`，专项测试也已适配核心插件加载路径。完整整合验证见[本轮记录](./upstream-integration-2026-12-02.md)。
 
 部署时同步 `Plugin.php` 与 `config.json`。使用后台插件升级流程时，新版本 `1.0.1` 高于原有 `1.0.0`；使用 Octane 的环境需要重载工作进程才能确保新代码生效：
 

@@ -402,7 +402,7 @@ class SubscriptionDeviceService
 
     private function observeDevice(int $userId, array $descriptor, ?int $nodeId = null): ?UserDevice
     {
-        $ip = $this->validIp($descriptor['ip'] ?? $descriptor['address'] ?? null);
+        $ip = DeviceStateService::normalizeReportedIp($descriptor['ip'] ?? $descriptor['address'] ?? null);
         $externalId = trim((string) ($descriptor['device_id'] ?? $descriptor['fingerprint'] ?? ''));
         if ($externalId === '' && !$ip) {
             return null;

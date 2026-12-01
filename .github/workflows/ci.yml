@@ -7,6 +7,16 @@ on:
 jobs:
   backend:
     runs-on: ubuntu-latest
+    services:
+      redis:
+        image: redis:8-alpine
+        ports:
+          - 6379/tcp
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - uses: actions/checkout@v4
         with:
@@ -14,22 +24,28 @@ jobs:
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.2'
-          extensions: bcmath, curl, mbstring, pdo_sqlite, redis, sodium, zip
+          extensions: bcmath, curl, fileinfo, mbstring, pdo_sqlite, redis, sodium, zip
           coverage: none
       - run: composer install --no-interaction --prefer-dist
       - run: vendor/bin/phpunit
+        env:
+          REDIS_HOST: 127.0.0.1
+          REDIS_PORT: ${{ job.services.redis.ports[6379] }}
 
-  rocket:
+  themes:
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        theme: [Flavor, Rocket]
     defaults:
       run:
-        working-directory: theme/Rocket
+        working-directory: theme/${{ matrix.theme }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
           cache: npm
-          cache-dependency-path: theme/Rocket/package-lock.json
+          cache-dependency-path: theme/${{ matrix.theme }}/package-lock.json
       - run: npm ci
       - run: npm run build

@@ -4,9 +4,21 @@ namespace App\Utils;
 
 use App\Services\Plugin\HookManager;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\Validator;
 
 class Helper
 {
+    private const SUBSCRIPTION_TOKEN_PATTERN = '/\A[a-f0-9]{32}\z/i';
+
+    public static function validateSubscriptionToken(mixed $token): ?string
+    {
+        $validator = Validator::make(['token' => $token], [
+            'token' => ['bail', 'required', 'string', 'regex:' . self::SUBSCRIPTION_TOKEN_PATTERN],
+        ]);
+
+        return $validator->fails() ? null : $validator->validated()['token'];
+    }
+
     public static function uuidToBase64($uuid, $length)
     {
         return base64_encode(substr($uuid, 0, $length));
@@ -93,13 +105,31 @@ class Helper
 
     public static function emailSuffixVerify($email, $suffixs)
     {
-        $suffix = preg_split('/@/', $email)[1];
-        if (!$suffix) return false;
-        if (!is_array($suffixs)) {
-            $suffixs = preg_split('/,/', $suffixs);
+        $suffix = substr(strrchr($email, '@') ?: '', 1);
+        if (!$suffix) {
+            return false;
         }
-        if (!in_array($suffix, $suffixs)) return false;
-        return true;
+
+        $normalizeDomain = static function (string $domain): string {
+            $domain = trim($domain);
+            $ascii = idn_to_ascii(
+                $domain,
+                IDNA_USE_STD3_RULES | IDNA_CHECK_BIDI | IDNA_CHECK_CONTEXTJ | IDNA_NONTRANSITIONAL_TO_ASCII,
+                INTL_IDNA_VARIANT_UTS46
+            );
+
+            return $ascii === false ? mb_strtolower($domain, 'UTF-8') : strtolower($ascii);
+        };
+
+        if (!is_array($suffixs)) {
+            $suffixs = preg_split('/,/', $suffixs) ?: [];
+        }
+
+        return in_array(
+            $normalizeDomain($suffix),
+            array_map($normalizeDomain, $suffixs),
+            true
+        );
     }
 
     public static function trafficConvert(float $byte)
@@ -205,6 +235,53 @@ class Helper
 
         $fingerprints = ['chrome', 'firefox', 'safari', 'ios', 'edge', 'qq'];
         return Arr::random($fingerprints);
+    }
+
+    public static function normalizeEchSettings($ech = null): ?array
+    {
+        if (!is_array($ech) && !is_object($ech)) {
+            return null;
+        }
+
+        if (!data_get($ech, 'enabled')) {
+            return null;
+        }
+
+        return array_filter([
+            'enabled' => true,
+            'config' => self::trimToNull(data_get($ech, 'config')),
+            'query_server_name' => self::trimToNull(data_get($ech, 'query_server_name')),
+            'key' => self::trimToNull(data_get($ech, 'key')),
+            'key_path' => self::trimToNull(data_get($ech, 'key_path')),
+            'config_path' => self::trimToNull(data_get($ech, 'config_path')),
+        ], static fn($value) => $value !== null);
+    }
+
+    public static function toMihomoEchConfig(?string $config): ?string
+    {
+        $config = self::trimToNull($config);
+        if (!$config) {
+            return null;
+        }
+
+        if (str_starts_with($config, '-----BEGIN')) {
+            if (preg_match('/-----BEGIN ECH CONFIGS-----\s*(.*?)\s*-----END ECH CONFIGS-----/s', $config, $matches)) {
+                return preg_replace('/\s+/', '', $matches[1]);
+            }
+            return null;
+        }
+
+        return preg_replace('/\s+/', '', $config);
+    }
+
+    public static function trimToNull($value): ?string
+    {
+        if (!is_string($value)) {
+            return null;
+        }
+
+        $value = trim($value);
+        return $value === '' ? null : $value;
     }
 
     public static function encodeURIComponent($str) {

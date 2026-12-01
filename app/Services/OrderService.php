@@ -4,9 +4,9 @@ namespace App\Services;
 
 use App\Exceptions\ApiException;
 use App\Jobs\OrderHandleJob;
+use App\Models\Coupon;
 use App\Models\Order;
 use App\Models\Plan;
-use App\Models\Coupon;
 use App\Models\TrafficResetLog;
 use App\Models\User;
 use App\Services\Plugin\HookManager;
@@ -34,6 +34,21 @@ class OrderService
         $this->order = $order;
     }
 
+    private function lockCurrentOrder(): ?Order
+    {
+        return Order::whereKey($this->order->id)
+            ->lockForUpdate()
+            ->first();
+    }
+
+    private function lockCurrentOrderWhenStatus(int $status): ?Order
+    {
+        return Order::whereKey($this->order->id)
+            ->where('status', $status)
+            ->lockForUpdate()
+            ->first();
+    }
+
     /**
      * Create an order from a request.
      *
@@ -57,11 +72,12 @@ class OrderService
         HookManager::call('order.create.before', [$user, $plan, $period, $couponCode]);
 
         return DB::transaction(function () use ($user, $plan, $period, $couponCode, $userService) {
-            $user = User::query()->whereKey($user->id)->lockForUpdate()->firstOrFail();
-            if (Order::query()
-                ->where('user_id', $user->id)
-                ->whereIn('status', [Order::STATUS_PENDING, Order::STATUS_PROCESSING])
-                ->exists()) {
+            $user = User::lockForUpdate()->find($user->id);
+            if (!$user) {
+                throw new ApiException(__('The user does not exist'));
+            }
+
+            if ($userService->isNotCompleteOrderByUserId($user->id)) {
                 throw new ApiException(__('You have an unpaid or pending order, please try again later or cancel it'));
             }
 
@@ -83,11 +99,12 @@ class OrderService
 
             $orderService->setVipDiscount($user);
             $orderService->setOrderType($user);
-            $orderService->setInvite(user: $user);
 
             if ($user->balance && $order->total_amount > 0) {
                 $orderService->handleUserBalance($user, $userService);
             }
+
+            $orderService->setInvite(user: $user);
 
             if (!$order->save()) {
                 throw new ApiException(__('Failed to create order'));
@@ -104,21 +121,23 @@ class OrderService
     public function open(): void
     {
         $openedOrder = DB::transaction(function () {
-            $order = Order::query()->whereKey($this->order->id)->lockForUpdate()->first();
-            if (!$order || $order->status === Order::STATUS_COMPLETED) {
+            $order = $this->lockCurrentOrderWhenStatus(Order::STATUS_PROCESSING);
+            if (!$order) {
                 return null;
             }
-            if ($order->status !== Order::STATUS_PROCESSING) {
-                throw new ApiException('订单状态不允许开通');
+
+            $plan = Plan::find($order->plan_id);
+            if (!$plan) {
+                throw new \RuntimeException('订阅不存在');
             }
 
-            $plan = Plan::findOrFail($order->plan_id);
             $this->order = $order;
             HookManager::call('order.open.before', $order);
+
             $this->user = User::lockForUpdate()->find($order->user_id);
 
-            if ($order->refund_amount) {
-                $this->user->balance += $order->refund_amount;
+            if ($order->surplus_credit) {
+                $this->user->balance += $order->surplus_credit;
             }
 
             if ($order->surplus_order_ids) {
@@ -152,6 +171,7 @@ class OrderService
         }
 
         $order = $openedOrder;
+        $this->order = $order;
 
         $eventId = match ((int) $order->type) {
             Order::TYPE_NEW_PURCHASE => admin_setting('new_order_event_id', 0),
@@ -180,7 +200,7 @@ class OrderService
             if ((int) admin_setting('surplus_enable', 1))
                 $this->getSurplusValue($user, $order);
             if ($order->surplus_amount >= $order->total_amount) {
-                $order->refund_amount = (int) ($order->surplus_amount - $order->total_amount);
+                $order->surplus_credit = (int) ($order->surplus_amount - $order->total_amount);
                 $order->total_amount = 0;
             } else {
                 $order->total_amount = (int) ($order->total_amount - $order->surplus_amount);
@@ -278,7 +298,7 @@ class OrderService
                 return;
             }
 
-            $orderAmountSum = $orders->sum(fn($item) => $item->total_amount + $item->balance_amount + $item->surplus_amount - $item->refund_amount);
+            $orderAmountSum = $orders->sum(fn($item) => $item->total_amount + $item->balance_amount + $item->surplus_amount - $item->surplus_credit);
             $orderMonthSum = $orders->sum(fn($item) => self::STR_TO_TIME[PlanService::getPeriodKey($item->period)] ?? 0);
             $firstOrderAt = $orders->min('created_at');
             $expiredAt = Carbon::createFromTimestamp($firstOrderAt)->addMonths($orderMonthSum);
@@ -307,28 +327,31 @@ class OrderService
 
     public function paid(string $callbackNo)
     {
-        $shouldDispatch = DB::transaction(function () use ($callbackNo) {
-            $order = Order::query()->whereKey($this->order->id)->lockForUpdate()->first();
-            if (!$order || $order->status !== Order::STATUS_PENDING) {
-                return false;
-            }
-
-            $order->status = Order::STATUS_PROCESSING;
-            $order->paid_at = time();
-            $order->callback_no = $callbackNo;
-            if (!$order->save()) {
-                throw new \RuntimeException('订单支付状态保存失败');
-            }
-            $this->order = $order;
-            return true;
-        });
-
-        if (!$shouldDispatch) {
-            return true;
-        }
-
         try {
-            OrderHandleJob::dispatchSync($this->order->trade_no);
+            [$order, $shouldDispatch] = DB::transaction(function () use ($callbackNo) {
+                $order = $this->lockCurrentOrder();
+                if (!$order) {
+                    throw new \RuntimeException('Order not found.');
+                }
+                if ((int) $order->status !== Order::STATUS_PENDING) {
+                    return [$order, false];
+                }
+
+                $order->status = Order::STATUS_PROCESSING;
+                $order->paid_at = time();
+                $order->callback_no = $callbackNo;
+                if (!$order->save()) {
+                    throw new \RuntimeException('Failed to save order status.');
+                }
+
+                return [$order, true];
+            });
+
+            $this->order = $order;
+
+            if ($shouldDispatch) {
+                OrderHandleJob::dispatchSync($order->trade_no);
+            }
         } catch (\Exception $e) {
             Log::error($e);
             return false;
@@ -340,25 +363,12 @@ class OrderService
     {
         try {
             $cancelledOrder = DB::transaction(function () {
-                $order = Order::query()->whereKey($this->order->id)->lockForUpdate()->first();
+                $order = $this->lockCurrentOrderWhenStatus(Order::STATUS_PENDING);
                 if (!$order) {
-                    return null;
-                }
-                if ($order->status === Order::STATUS_CANCELLED) {
-                    return ['order' => $order, 'changed' => false];
-                }
-                if ($order->status !== Order::STATUS_PENDING) {
                     return null;
                 }
 
                 HookManager::call('order.cancel.before', $order);
-
-                if ($order->balance_amount) {
-                    $userService = new UserService();
-                    if (!$userService->addBalance($order->user_id, $order->balance_amount)) {
-                        throw new \RuntimeException('Failed to add balance.');
-                    }
-                }
 
                 if ($order->coupon_id && !$order->coupon_released_at) {
                     $coupon = Coupon::query()->whereKey($order->coupon_id)->lockForUpdate()->first();
@@ -372,18 +382,22 @@ class OrderService
                 if (!$order->save()) {
                     throw new \RuntimeException('Failed to save order status.');
                 }
+                if ($order->balance_amount) {
+                    $userService = new UserService();
+                    if (!$userService->addBalance($order->user_id, $order->balance_amount)) {
+                        throw new \RuntimeException('Failed to add balance.');
+                    }
+                }
 
-                $this->order = $order;
-                return ['order' => $order, 'changed' => true];
+                return $order;
             });
 
             if (!$cancelledOrder) {
                 return false;
             }
 
-            if ($cancelledOrder['changed']) {
-                HookManager::call('order.cancel.after', $cancelledOrder['order']);
-            }
+            $this->order = $cancelledOrder;
+            HookManager::call('order.cancel.after', $cancelledOrder);
             return true;
         } catch (\Exception $e) {
             Log::error($e);

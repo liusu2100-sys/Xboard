@@ -113,6 +113,7 @@ class DeviceStateService
         $oldDevices = $this->getNodeDevices($nodeId);
         foreach ($oldDevices as $userId => $ips) {
             $this->removeNodeDevices($nodeId, $userId, false);
+            $this->notifyUpdate($userId, true);
         }
         Redis::del(self::NODE_INDEX_PREFIX . $nodeId);
 
@@ -180,12 +181,27 @@ class DeviceStateService
                     }
                 }
                 if (!empty($ips)) {
-                    $result[$userId] = array_unique($ips);
+                    $result[$userId] = array_values(array_unique($ips));
                 }
             }
         }
 
         return $result;
+    }
+
+    /**
+     * Strip port from IP address: "1.2.3.4:12345" → "1.2.3.4", "[::1]:443" → "::1"
+     */
+    public static function normalizeReportedIp(mixed $value): ?string
+    {
+        if (!is_string($value)) {
+            return null;
+        }
+        $ip = trim($value);
+        if (preg_match('/^(?:\[([a-f0-9:.]+)\]|(\d+\.\d+\.\d+\.\d+)):\d+$/i', $ip, $matches)) {
+            $ip = $matches[1] ?: $matches[2];
+        }
+        return filter_var($ip, FILTER_VALIDATE_IP) ? $ip : null;
     }
 
     /**
@@ -207,11 +223,14 @@ class DeviceStateService
 
     private function extractLegacyIps(array $devices): array
     {
+        if (isset($devices['ip']) || isset($devices['address'])) {
+            $devices = [$devices];
+        }
         $ips = [];
         foreach ($devices as $device) {
-            $ip = is_array($device) ? ($device['ip'] ?? $device['address'] ?? null) : $device;
-            if (is_string($ip) && filter_var(trim($ip), FILTER_VALIDATE_IP)) {
-                $ips[] = trim($ip);
+            $address = is_array($device) ? ($device['ip'] ?? $device['address'] ?? null) : $device;
+            if ($ip = self::normalizeReportedIp($address)) {
+                $ips[] = $ip;
             }
         }
         return array_values(array_unique($ips));
