@@ -1,0 +1,439 @@
+<?php
+
+namespace Plugin\EpayV2;
+
+use App\Contracts\PaymentInterface;
+use App\Exceptions\ApiException;
+use App\Models\Order;
+use App\Services\Plugin\AbstractPlugin;
+use Illuminate\Support\Facades\Log;
+use Plugin\EpayV2\Library\EpayV2Client;
+
+class Plugin extends AbstractPlugin implements PaymentInterface
+{
+    public function boot(): void
+    {
+        $this->filter('available_payment_methods', function ($methods) {
+            if ($this->getConfig('enabled', true)) {
+                $methods['EPayV2'] = [
+                    'name' => $this->getConfig('display_name', '易支付 V2 (RSA)'),
+                    'icon' => $this->getConfig('icon', '💳'),
+                    'plugin_code' => $this->getPluginCode(),
+                    'type' => 'plugin',
+                ];
+            }
+            return $methods;
+        });
+    }
+
+    public function form(): array
+    {
+        return [
+            'url' => [
+                'label' => '支付网关地址',
+                'type' => 'string',
+                'required' => true,
+                'default' => 'https://50pay.xingaochengtai.com',
+                'placeholder' => 'https://50pay.xingaochengtai.com',
+                'description' => '填写支付平台根地址（含 https://，末尾无需加 /api/pay/submit）',
+            ],
+            'pid' => [
+                'label' => '商户ID (PID)',
+                'type' => 'string',
+                'required' => true,
+                'placeholder' => '例如：1001',
+                'description' => '在支付平台商户后台获取的商户ID',
+            ],
+            'merchant_private_key' => [
+                'label' => '商户私钥 (RSA Private Key)',
+                'type' => 'text',
+                'required' => true,
+                'placeholder' => '粘贴商户私钥（支持单行 Base64 或完整 PEM 格式）',
+                'description' => '在商户后台 -> 个人资料 -> API信息 生成的商户私钥，用于请求签名',
+            ],
+            'platform_public_key' => [
+                'label' => '平台公钥 (RSA Public Key)',
+                'type' => 'text',
+                'required' => true,
+                'placeholder' => '粘贴平台公钥（支持单行 Base64 或完整 PEM 格式）',
+                'description' => '在商户后台 -> 个人资料 -> API信息 获取的平台公钥，用于回调与响应验签',
+            ],
+            'type' => [
+                'label' => '支付方式 (type)',
+                'type' => 'string',
+                'placeholder' => 'alipay / wxpay / qqpay / usdt，留空跳转收银台',
+                'description' => '指定渠道：alipay(支付宝)、wxpay(微信)、qqpay(QQ钱包)、usdt(USDT)；留空则跳转平台收银台',
+            ],
+            'pay_mode' => [
+                'label' => '接口模式',
+                'type' => 'select',
+                'default' => 'submit',
+                'placeholder' => '选择支付接口模式',
+                'description' => '默认使用「页面跳转支付」（/api/pay/submit）；如需服务端 POST 统一下单可选择「统一下单跳转」',
+                'select_options' => [
+                    [
+                        'value' => 'submit',
+                        'label' => '页面跳转支付 (/api/pay/submit · 推荐)',
+                    ],
+                    [
+                        'value' => 'create_jump',
+                        'label' => '统一下单跳转 (/api/pay/create · POST跳转)',
+                    ],
+                    [
+                        'value' => 'create_web',
+                        'label' => '统一下单网页 (/api/pay/create · 支持二维码)',
+                    ],
+                ],
+            ],
+            'product_name' => [
+                'label' => '自定义商品名称',
+                'type' => 'string',
+                'placeholder' => '留空默认使用 站点名称 - 订单号',
+                'description' => '展示在支付页面的商品名称，超过 127 字节会自动截断',
+            ],
+            'channel_id' => [
+                'label' => '自定义通道ID (可选)',
+                'type' => 'string',
+                'placeholder' => '未进件商户请留空',
+                'description' => '对应进件商户列表的通道ID（正整数），普通商户请留空',
+            ],
+        ];
+    }
+
+    public function pay($order): array
+    {
+        try {
+            $client = $this->createClient();
+
+            $tradeNo = trim((string) ($order['trade_no'] ?? ''));
+            $totalAmount = (int) ($order['total_amount'] ?? 0);
+            $notifyUrl = trim((string) ($order['notify_url'] ?? ''));
+            $returnUrl = trim((string) ($order['return_url'] ?? ''));
+
+            if ($tradeNo === '' || $totalAmount <= 0 || $notifyUrl === '' || $returnUrl === '') {
+                throw new ApiException('订单参数无效');
+            }
+
+            if (!preg_match('/^[A-Za-z0-9_-]{1,64}$/', $tradeNo)) {
+                throw new ApiException('订单号格式无效');
+            }
+
+            // 防止将支付网关域名误填到后台「通知域名」中导致异步回调发回支付平台自身
+            $gatewayHost = strtolower((string) (parse_url(EpayV2Client::normalizeGatewayUrl((string) $this->getConfig('url', '')), PHP_URL_HOST) ?? ''));
+            $notifyHost = strtolower((string) (parse_url($notifyUrl, PHP_URL_HOST) ?? ''));
+            if ($gatewayHost !== '' && $notifyHost === $gatewayHost) {
+                throw new ApiException('「通知域名」配置错误：请留空或填写您自己的站点域名，不要填写支付平台地址');
+            }
+
+            $notifyUrl = $this->normalizeCallbackUrl($notifyUrl);
+            $returnUrl = $this->buildHashFreeReturnUrl($returnUrl, $tradeNo);
+
+            $productName = trim((string) $this->getConfig('product_name', ''));
+            if ($productName === '') {
+                $appName = trim((string) admin_setting('app_name', 'XBoard'));
+                $productName = ($appName !== '' ? $appName . ' - ' : '') . $tradeNo;
+            }
+            $productName = mb_strcut($productName, 0, 127, 'UTF-8');
+
+            $params = [
+                'out_trade_no' => $tradeNo,
+                'notify_url' => $notifyUrl,
+                'return_url' => $returnUrl,
+                'name' => $productName,
+                'money' => number_format($totalAmount / 100, 2, '.', ''),
+            ];
+
+            $paymentType = trim((string) $this->getConfig('type', ''));
+            if ($paymentType !== '') {
+                if (!preg_match('/^[a-zA-Z0-9_-]{1,32}$/', $paymentType)) {
+                    throw new ApiException('支付方式参数格式无效');
+                }
+                $params['type'] = $paymentType;
+            }
+
+            $channelId = trim((string) $this->getConfig('channel_id', ''));
+            if ($channelId !== '') {
+                if (!preg_match('/^[1-9]\d*$/', $channelId)) {
+                    throw new ApiException('自定义通道ID必须为正整数');
+                }
+                $params['channel_id'] = $channelId;
+            }
+
+            $payMode = trim((string) $this->getConfig('pay_mode', 'submit'));
+            if (!in_array($payMode, ['submit', 'create_jump', 'create_web'], true)) {
+                $payMode = 'submit';
+            }
+
+            if ($payMode === 'submit') {
+                return [
+                    'type' => 1,
+                    'data' => $client->buildSubmitUrl($params),
+                ];
+            }
+
+            // 统一下单接口要求明确支付方式与用户 IP
+            if (empty($params['type'])) {
+                throw new ApiException('统一下单模式必须配置支付方式（如 alipay、wxpay、qqpay、usdt）');
+            }
+
+            $params['method'] = $payMode === 'create_web' ? 'web' : 'jump';
+            $params['clientip'] = $this->resolveClientIp();
+            if ($payMode === 'create_web') {
+                $params['device'] = $this->detectDeviceType();
+            }
+
+            $response = $client->createOrder($params);
+            $payType = strtolower(trim((string) ($response['pay_type'] ?? '')));
+            $payInfo = isset($response['pay_info']) ? trim((string) $response['pay_info']) : '';
+
+            if ($payInfo === '') {
+                throw new ApiException('支付网关未返回有效支付参数');
+            }
+
+            if ($payType === 'qrcode') {
+                if (preg_match('/[\x00-\x1F\x7F<>]/', $payInfo)) {
+                    throw new ApiException('支付网关返回的二维码内容无效');
+                }
+                return [
+                    'type' => 0,
+                    'data' => $payInfo,
+                ];
+            }
+
+            if ($payType === 'jump' || $payType === 'urlscheme') {
+                if (!EpayV2Client::isSafeRedirectUrl($payInfo, $payType === 'urlscheme')) {
+                    Log::warning('EPayV2 blocked unsafe redirect URL from gateway', [
+                        'trade_no' => $tradeNo,
+                        'pay_type' => $payType,
+                    ]);
+                    throw new ApiException('支付网关返回的跳转链接不安全');
+                }
+                return [
+                    'type' => 1,
+                    'data' => $payInfo,
+                ];
+            }
+
+            // 拒绝直接透传原始 HTML（防范 XSS），提示管理员切换跳转模式
+            $safePayType = preg_replace('/[^a-z0-9_-]/', '', $payType) ?: 'unknown';
+            throw new ApiException('当前通道返回了不支持的支付形态（' . $safePayType . '），请在后台将接口模式切换为「页面跳转支付」或「统一下单跳转」');
+        } catch (ApiException $e) {
+            throw $e;
+        } catch (\InvalidArgumentException | \RuntimeException $e) {
+            Log::warning('EPayV2 pay rejected or misconfigured', [
+                'trade_no' => $order['trade_no'] ?? null,
+                'message' => $e->getMessage(),
+            ]);
+            throw new ApiException($e->getMessage());
+        } catch (\Throwable $e) {
+            Log::error('EPayV2 pay unexpected error', [
+                'trade_no' => $order['trade_no'] ?? null,
+                'exception' => get_class($e),
+                'message' => $e->getMessage(),
+            ]);
+            throw new ApiException('发起支付失败，请稍后重试或检查支付配置');
+        }
+    }
+
+    public function notify($params): array|bool
+    {
+        if (!is_array($params)) {
+            return false;
+        }
+
+        // TODO(security): Payment webhook is server-to-server and authenticated via RSA-SHA256
+        // signature + timestamp anti-replay window rather than session cookies/CSRF tokens.
+        try {
+            $client = $this->createClient();
+        } catch (\Throwable $e) {
+            Log::error('EPayV2 notify config error', ['message' => $e->getMessage()]);
+            return false;
+        }
+
+        if (!$client->verify($params)) {
+            Log::warning('EPayV2 notify signature or timestamp verification failed', [
+                'out_trade_no' => $params['out_trade_no'] ?? null,
+                'trade_no' => $params['trade_no'] ?? null,
+            ]);
+            return false;
+        }
+
+        if (($params['trade_status'] ?? '') !== 'TRADE_SUCCESS') {
+            return false;
+        }
+
+        $configuredPid = trim((string) $this->getConfig('pid', ''));
+        if ($configuredPid === '' || !hash_equals($configuredPid, trim((string) ($params['pid'] ?? '')))) {
+            Log::warning('EPayV2 notify pid mismatch', [
+                'out_trade_no' => $params['out_trade_no'] ?? null,
+            ]);
+            return false;
+        }
+
+        $outTradeNo = trim((string) ($params['out_trade_no'] ?? ''));
+        $callbackNo = trim((string) ($params['trade_no'] ?? ''));
+        $moneyStr = isset($params['money']) ? trim((string) $params['money']) : '';
+
+        if ($outTradeNo === '' || $callbackNo === '') {
+            return false;
+        }
+
+        $paidCents = EpayV2Client::parseMoneyToCents($moneyStr);
+        if ($paidCents === null || $paidCents <= 0) {
+            Log::warning('EPayV2 notify invalid money format', [
+                'out_trade_no' => $outTradeNo,
+            ]);
+            return false;
+        }
+
+        // 核验回调支付金额与本地订单应付总额（含手续费）严格一致
+        $order = Order::where('trade_no', $outTradeNo)->first();
+        if ($order) {
+            $expectedCents = (int) $order->total_amount + (int) ($order->handling_amount ?? 0);
+            if ($paidCents !== $expectedCents) {
+                Log::error('EPayV2 notify amount mismatch', [
+                    'out_trade_no' => $outTradeNo,
+                    'expected_cents' => $expectedCents,
+                    'paid_cents' => $paidCents,
+                ]);
+                return false;
+            }
+        }
+
+        return [
+            'trade_no' => $outTradeNo,
+            'callback_no' => $callbackNo,
+        ];
+    }
+
+    private function createClient(): EpayV2Client
+    {
+        return new EpayV2Client(
+            (string) $this->getConfig('url', ''),
+            (string) $this->getConfig('pid', ''),
+            (string) $this->getConfig('merchant_private_key', ''),
+            (string) $this->getConfig('platform_public_key', '')
+        );
+    }
+
+    private function resolveClientIp(): string
+    {
+        $ip = function_exists('request') ? (string) request()->ip() : '';
+        if ($ip !== '' && filter_var($ip, FILTER_VALIDATE_IP) !== false) {
+            return $ip;
+        }
+        return '127.0.0.1';
+    }
+
+    /**
+     * 当未配置自定义通知域名且反代未传递 HTTPS/域名信息时，自动回退/升级为站点配置 app_url
+     */
+    private function normalizeCallbackUrl(string $notifyUrl): string
+    {
+        $customNotifyDomain = trim((string) $this->getConfig('notify_domain', ''));
+        if ($customNotifyDomain !== '') {
+            return $notifyUrl;
+        }
+
+        $parsed = parse_url($notifyUrl);
+        $path = (string) ($parsed['path'] ?? '');
+        if ($path === '') {
+            return $notifyUrl;
+        }
+
+        $host = strtolower((string) ($parsed['host'] ?? ''));
+        $scheme = strtolower((string) ($parsed['scheme'] ?? ''));
+        $appOrigin = $this->getValidatedAppOrigin();
+
+        if ($appOrigin === null) {
+            return $notifyUrl;
+        }
+
+        $appParsed = parse_url($appOrigin);
+        $appHost = strtolower((string) ($appParsed['host'] ?? ''));
+        $appScheme = strtolower((string) ($appParsed['scheme'] ?? ''));
+
+        if ($host === '' || $host === 'localhost' || $host === '127.0.0.1' || ($host === $appHost && $scheme === 'http' && $appScheme === 'https')) {
+            return $appOrigin . $path;
+        }
+
+        return $notifyUrl;
+    }
+
+    /**
+     * 构造不含 "#" 锚点的同步跳转地址，避免易支付/支付宝截断 "#" 或拼接参数破坏 SPA 路由
+     */
+    private function buildHashFreeReturnUrl(string $rawReturnUrl, string $tradeNo): string
+    {
+        $parsed = parse_url($rawReturnUrl);
+        $scheme = strtolower((string) ($parsed['scheme'] ?? ''));
+        $host = (string) ($parsed['host'] ?? '');
+        $port = isset($parsed['port']) ? ':' . $parsed['port'] : '';
+
+        $origin = null;
+        if (in_array($scheme, ['https', 'http'], true) && $host !== '' && !in_array(strtolower($host), ['localhost', '127.0.0.1'], true)) {
+            $origin = "{$scheme}://{$host}{$port}";
+        }
+
+        $appOrigin = $this->getValidatedAppOrigin();
+        if ($origin === null) {
+            $origin = $appOrigin;
+        } elseif ($appOrigin !== null) {
+            $appParsed = parse_url($appOrigin);
+            if (
+                strtolower((string) ($appParsed['host'] ?? '')) === strtolower($host)
+                && strtolower((string) ($appParsed['scheme'] ?? '')) === 'https'
+                && $scheme === 'http'
+            ) {
+                $origin = $appOrigin;
+            }
+        }
+
+        if ($origin === null) {
+            return $rawReturnUrl;
+        }
+
+        return rtrim($origin, '/') . '/api/v1/guest/payment/epay-v2/return/' . $tradeNo;
+    }
+
+    private function getValidatedAppOrigin(): ?string
+    {
+        if (!function_exists('admin_setting')) {
+            return null;
+        }
+
+        $appUrl = rtrim(trim((string) admin_setting('app_url', '')), '/');
+        if ($appUrl === '' || filter_var($appUrl, FILTER_VALIDATE_URL) === false) {
+            return null;
+        }
+
+        $parsed = parse_url($appUrl);
+        $scheme = strtolower((string) ($parsed['scheme'] ?? ''));
+        $host = (string) ($parsed['host'] ?? '');
+        $port = isset($parsed['port']) ? ':' . $parsed['port'] : '';
+
+        if (!in_array($scheme, ['https', 'http'], true) || $host === '' || in_array(strtolower($host), ['localhost', '127.0.0.1'], true)) {
+            return null;
+        }
+
+        return "{$scheme}://{$host}{$port}";
+    }
+
+    private function detectDeviceType(): string
+    {
+        $ua = function_exists('request') ? (string) request()->userAgent() : '';
+        if (stripos($ua, 'MicroMessenger') !== false) {
+            return 'wechat';
+        }
+        if (stripos($ua, 'AlipayClient') !== false) {
+            return 'alipay';
+        }
+        if (stripos($ua, 'QQ/') !== false) {
+            return 'qq';
+        }
+        if (preg_match('/Mobile|Android|iPhone|iPad|iPod/i', $ua)) {
+            return 'mobile';
+        }
+        return 'pc';
+    }
+}

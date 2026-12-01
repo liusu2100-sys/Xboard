@@ -2,7 +2,7 @@
     "name": "EPay",
     "code": "epay",
     "type": "payment",
-    "version": "1.0.0",
-    "description": "EPay payment plugin",
+    "version": "1.0.1",
+    "description": "EPay V1 (MD5) payment plugin with strict callback validation",
     "author": "XBoard Team"
 }

@@ -1,0 +1,9 @@
+{
+    "name": "EPay V2 (RSA)",
+    "code": "epay_v2",
+    "type": "payment",
+    "version": "1.0.0",
+    "description": "彩虹易支付 V2 / 伍拾支付（SHA256WithRSA）支付插件，支持页面跳转支付与统一下单接口",
+    "author": "XBoard Custom"
+}
+
