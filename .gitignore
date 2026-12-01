@@ -36,4 +36,7 @@ compose.split.yaml
 /.agents/
 /.codex/
 /.aws/
+/*.sql
+/*.sql.*
+/storage/app/plugin-packages/
 /20260607/
