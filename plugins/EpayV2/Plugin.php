@@ -6,11 +6,14 @@ use App\Contracts\PaymentInterface;
 use App\Exceptions\ApiException;
 use App\Models\Order;
 use App\Services\Plugin\AbstractPlugin;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Plugin\EpayV2\Library\EpayV2Client;
 
 class Plugin extends AbstractPlugin implements PaymentInterface
 {
+    public const SUBMIT_CACHE_PREFIX = 'epay_v2:submit:';
+    public const SUBMIT_TTL_SECONDS = 300;
     public function boot(): void
     {
         $this->filter('available_payment_methods', function ($methods) {
@@ -125,8 +128,9 @@ class Plugin extends AbstractPlugin implements PaymentInterface
                 throw new ApiException('「通知域名」配置错误：请留空或填写您自己的站点域名，不要填写支付平台地址');
             }
 
+            $rawReturnUrl = $returnUrl;
             $notifyUrl = $this->normalizeCallbackUrl($notifyUrl);
-            $returnUrl = $this->buildHashFreeReturnUrl($returnUrl, $tradeNo);
+            $returnUrl = $this->buildHashFreeReturnUrl($rawReturnUrl, $tradeNo);
 
             $productName = trim((string) $this->getConfig('product_name', ''));
             if ($productName === '') {
@@ -165,9 +169,23 @@ class Plugin extends AbstractPlugin implements PaymentInterface
             }
 
             if ($payMode === 'submit') {
+                // 使用服务端暂存 + 自动 POST 表单中转页提交至 /api/pay/submit，
+                // 避免 ThinkPHP 路由系易支付 V2 网关在 GET 请求下因路由参数混入导致 RSA 签名校验失败
+                $formData = $client->buildSubmitFormData($params);
+                $submitToken = bin2hex(random_bytes(16));
+                Cache::put(
+                    self::SUBMIT_CACHE_PREFIX . $submitToken,
+                    $formData,
+                    now()->addSeconds(self::SUBMIT_TTL_SECONDS)
+                );
+
+                $origin = $this->resolveReturnOrigin($rawReturnUrl);
+                $submitBridgeUrl = ($origin !== null ? rtrim($origin, '/') : '')
+                    . '/api/v1/guest/payment/epay-v2/submit/' . $submitToken;
+
                 return [
                     'type' => 1,
-                    'data' => $client->buildSubmitUrl($params),
+                    'data' => $submitBridgeUrl,
                 ];
             }
 
@@ -365,6 +383,16 @@ class Plugin extends AbstractPlugin implements PaymentInterface
      */
     private function buildHashFreeReturnUrl(string $rawReturnUrl, string $tradeNo): string
     {
+        $origin = $this->resolveReturnOrigin($rawReturnUrl);
+        if ($origin === null) {
+            return $rawReturnUrl;
+        }
+
+        return rtrim($origin, '/') . '/api/v1/guest/payment/epay-v2/return/' . $tradeNo;
+    }
+
+    private function resolveReturnOrigin(string $rawReturnUrl): ?string
+    {
         $parsed = parse_url($rawReturnUrl);
         $scheme = strtolower((string) ($parsed['scheme'] ?? ''));
         $host = (string) ($parsed['host'] ?? '');
@@ -389,11 +417,7 @@ class Plugin extends AbstractPlugin implements PaymentInterface
             }
         }
 
-        if ($origin === null) {
-            return $rawReturnUrl;
-        }
-
-        return rtrim($origin, '/') . '/api/v1/guest/payment/epay-v2/return/' . $tradeNo;
+        return $origin;
     }
 
     private function getValidatedAppOrigin(): ?string

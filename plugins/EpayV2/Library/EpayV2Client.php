@@ -65,6 +65,19 @@ class EpayV2Client
     }
 
     /**
+     * 构建页面跳转支付 POST 表单数据 (/api/pay/submit)
+     *
+     * @return array{action: string, params: array<string, string>}
+     */
+    public function buildSubmitFormData(array $params): array
+    {
+        return [
+            'action' => $this->gatewayUrl . '/api/pay/submit',
+            'params' => $this->buildSignedRequestParams($params),
+        ];
+    }
+
+    /**
      * 调用统一下单接口 (/api/pay/create) 并校验平台 RSA 响应签名
      */
     public function createOrder(array $params, int $timeout = 15): array
