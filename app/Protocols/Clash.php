@@ -3,11 +3,10 @@
 namespace App\Protocols;
 
 use App\Models\Server;
-use Illuminate\Support\Facades\File;
 use Symfony\Component\Yaml\Yaml;
-use App\Support\AbstractProtocol;
+use App\Support\ClashProfile;
 
-class Clash extends AbstractProtocol
+class Clash extends ClashProfile
 {
     public $flags = ['clash'];
     const CUSTOM_TEMPLATE_FILE = 'resources/rules/custom.clash.yaml';
@@ -25,13 +24,8 @@ class Clash extends AbstractProtocol
         $servers = $this->servers;
         $user = $this->user;
         $appName = admin_setting('app_name', 'XBoard');
-
-        // 优先从数据库配置中获取模板
-        $template = subscribe_template('clash') ?: File::get(base_path(self::DEFAULT_TEMPLATE_FILE));
-
-        $config = Yaml::parse($template);
+        $config = $this->loadProfile('clash', $appName);
         $proxy = [];
-        $proxies = [];
 
         foreach ($servers as $item) {
 
@@ -45,59 +39,28 @@ class Clash extends AbstractProtocol
                 ])
             ) {
                 array_push($proxy, self::buildShadowsocks($item['password'], $item));
-                array_push($proxies, $item['name']);
             }
             if ($item['type'] === Server::TYPE_VMESS) {
                 array_push($proxy, self::buildVmess($item['password'], $item));
-                array_push($proxies, $item['name']);
             }
             if ($item['type'] === Server::TYPE_TROJAN) {
                 array_push($proxy, self::buildTrojan($item['password'], $item));
-                array_push($proxies, $item['name']);
             }
             if ($item['type'] === Server::TYPE_SOCKS) {
                 array_push($proxy, self::buildSocks5($item['password'], $item));
-                array_push($proxies, $item['name']);
             }
             if ($item['type'] === Server::TYPE_HTTP) {
                 array_push($proxy, self::buildHttp($item['password'], $item));
-                array_push($proxies, $item['name']);
             }
         }
 
-        $config['proxies'] = array_merge($config['proxies'] ? $config['proxies'] : [], $proxy);
-        foreach ($config['proxy-groups'] as $k => $v) {
-            if (!is_array($config['proxy-groups'][$k]['proxies']))
-                $config['proxy-groups'][$k]['proxies'] = [];
-            $isFilter = false;
-            foreach ($config['proxy-groups'][$k]['proxies'] as $src) {
-                foreach ($proxies as $dst) {
-                    if (!$this->isRegex($src))
-                        continue;
-                    $isFilter = true;
-                    $config['proxy-groups'][$k]['proxies'] = array_values(array_diff($config['proxy-groups'][$k]['proxies'], [$src]));
-                    if ($this->isMatch($src, $dst)) {
-                        array_push($config['proxy-groups'][$k]['proxies'], $dst);
-                    }
-                }
-                if ($isFilter)
-                    continue;
-            }
-            if ($isFilter)
-                continue;
-            $config['proxy-groups'][$k]['proxies'] = array_merge($config['proxy-groups'][$k]['proxies'], $proxies);
-        }
-
-        $config['proxy-groups'] = array_filter($config['proxy-groups'], function ($group) {
-            return $group['proxies'];
-        });
-        $config['proxy-groups'] = array_values($config['proxy-groups']);
+        $config['proxies'] = array_merge($config['proxies'] ?? [], $proxy);
+        $config['proxy-groups'] = $this->populateGroups($config['proxy-groups'], array_column($proxy, 'name'));
 
         $config = $this->buildRules($config);
 
 
         $yaml = Yaml::dump($config, 2, 4, Yaml::DUMP_EMPTY_ARRAY_AS_SEQUENCE);
-        $yaml = str_replace('$app_name', admin_setting('app_name', 'XBoard'), $yaml);
         return response($yaml)
             ->header('content-type', 'text/yaml')
             ->header('subscription-userinfo', "upload={$user['u']}; download={$user['d']}; total={$user['transfer_enable']}; expire={$user['expired_at']}")
@@ -112,7 +75,7 @@ class Clash extends AbstractProtocol
     public function buildRules($config)
     {
         // Force the current subscription domain to be a direct rule
-        $subsDomain = request()->header('Host');
+        $subsDomain = request()->getHost();
         if ($subsDomain) {
             array_unshift($config['rules'], "DOMAIN,{$subsDomain},DIRECT");
         }

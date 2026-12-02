@@ -114,7 +114,12 @@ class SingBox extends AbstractProtocol
     {
         $appName = admin_setting('app_name', 'XBoard');
         $this->config = $this->loadConfig();
-        $this->buildOutbounds();
+        foreach ($this->buildOutbounds() as $outbound) {
+            if (in_array($outbound['type'], ['selector', 'urltest'], true) && empty($outbound['outbounds'])) {
+                return response('订阅策略组没有可用节点，请检查节点兼容性、筛选条件或备用出站。', 422)
+                    ->header('Content-Type', 'text/plain; charset=UTF-8');
+            }
+        }
         $this->buildRule();
         $this->adaptConfigForVersion();
         $user = $this->user;
@@ -129,10 +134,8 @@ class SingBox extends AbstractProtocol
     protected function loadConfig(): array
     {
         $jsonData = subscribe_template('singbox');
-        $config = is_string($jsonData) ? json_decode($jsonData, true) : null;
-        if (is_array($config)
-            && is_array($config['outbounds'] ?? null)
-            && is_array($config['route']['rules'] ?? null)) {
+        $config = self::parseTemplate($jsonData ?? '');
+        if ($config !== null) {
             return $config;
         }
 
@@ -142,6 +145,33 @@ class SingBox extends AbstractProtocol
             512,
             JSON_THROW_ON_ERROR
         );
+    }
+
+    public static function parseTemplate(string $content): ?array
+    {
+        $config = json_decode($content, true);
+        if (!is_array($config['outbounds'] ?? null) || !array_is_list($config['outbounds'])
+            || !is_array($config['route']['rules'] ?? null) || !array_is_list($config['route']['rules'])) {
+            return null;
+        }
+        foreach ($config['outbounds'] as $outbound) {
+            if (!is_string($outbound['type'] ?? null)) {
+                return null;
+            }
+            if (in_array($outbound['type'], ['selector', 'urltest'], true)) {
+                $members = $outbound['outbounds'] ?? [];
+                if (!is_array($members) || !array_is_list($members)
+                    || !is_string($outbound['include'] ?? '') || !is_string($outbound['exclude'] ?? '')) {
+                    return null;
+                }
+                foreach ($members as $member) {
+                    if (!is_string($member)) {
+                        return null;
+                    }
+                }
+            }
+        }
+        return $config;
     }
 
     protected function buildOutbounds()
@@ -190,6 +220,7 @@ class SingBox extends AbstractProtocol
                 $proxies[] = $httpConfig;
             }
         }
+        $allTags = array_column($proxies, 'tag');
         foreach ($outbounds as &$outbound) {
             if (!in_array($outbound['type'], ['urltest', 'selector'])) {
                 continue;
@@ -200,7 +231,6 @@ class SingBox extends AbstractProtocol
             $fallback = $outbound['fallback'] ?? null;
             unset($outbound['include'], $outbound['exclude'], $outbound['fallback']);
 
-            $allTags = array_column($proxies, 'tag');
             $tags = $allTags;
 
             if ($include !== null && $include !== '') {
@@ -221,9 +251,7 @@ class SingBox extends AbstractProtocol
                 $tags = $this->resolveFallback($fallback, $allTags, $outbounds, $outbound['tag'] ?? '');
             }
 
-            if (!empty($tags)) {
-                array_push($outbound['outbounds'], ...$tags);
-            }
+            $outbound['outbounds'] = array_values(array_unique(array_merge($outbound['outbounds'] ?? [], $tags)));
         }
         unset($outbound);
 
@@ -292,7 +320,7 @@ class SingBox extends AbstractProtocol
         $templateTags = array_column($outbounds, 'tag');
 
         foreach ($candidates as $candidate) {
-            if (!is_string($candidate) || $candidate === '') {
+            if (!is_string($candidate) || $candidate === '' || $candidate === $groupTag) {
                 continue;
             }
 
@@ -332,6 +360,7 @@ class SingBox extends AbstractProtocol
         $coreVersion = $this->getSingBoxCoreVersion();
 
         if (version_compare($coreVersion, '1.12.0', '>=')) {
+            $this->migrateRcodeServers();
             $this->convertDnsServersToModern();
             $this->configureModernDomainResolver();
         }
@@ -505,6 +534,45 @@ class SingBox extends AbstractProtocol
         $this->config['route']['rules'] = $rules;
     }
 
+    private function migrateRcodeServers(): void
+    {
+        $servers = $this->config['dns']['servers'] ?? [];
+        $final = $this->config['dns']['final'] ?? ($servers[0]['tag'] ?? null);
+        $codes = [
+            'success' => 'NOERROR', 'format_error' => 'FORMERR', 'server_failure' => 'SERVFAIL',
+            'name_error' => 'NXDOMAIN', 'not_implemented' => 'NOTIMP', 'refused' => 'REFUSED',
+        ];
+        $responses = [];
+        $remaining = [];
+        foreach ($servers as $server) {
+            $address = $server['address'] ?? '';
+            if (($server['type'] ?? '') === 'rcode' || str_starts_with($address, 'rcode://')) {
+                $code = $server['rcode'] ?? substr($address, strlen('rcode://'));
+                $responses[$server['tag'] ?? ''] = $codes[strtolower((string) $code)] ?? $code;
+            } else {
+                $remaining[] = $server;
+            }
+        }
+        if (!$responses) {
+            return;
+        }
+        $this->config['dns']['servers'] = $remaining;
+        $rules = $this->config['dns']['rules'] ?? [];
+        foreach ($rules as &$rule) {
+            if (isset($rule['server'], $responses[$rule['server']])) {
+                $rule['rcode'] = $responses[$rule['server']];
+                $rule['action'] = 'predefined';
+                unset($rule['server'], $rule['disable_cache'], $rule['rewrite_ttl'], $rule['client_subnet'], $rule['strategy']);
+            }
+        }
+        unset($rule);
+        if (isset($responses[$final])) {
+            $rules[] = ['action' => 'predefined', 'rcode' => $responses[$final]];
+            unset($this->config['dns']['final']);
+        }
+        $this->config['dns']['rules'] = $rules;
+    }
+
     private function convertDnsServersToModern(): void
     {
         if (!isset($this->config['dns']['servers']) || !is_array($this->config['dns']['servers'])) {
@@ -519,9 +587,6 @@ class SingBox extends AbstractProtocol
             $address = (string) $server['address'];
             if ($address === 'local') {
                 $server['type'] = 'local';
-            } elseif (str_starts_with($address, 'rcode://')) {
-                $server['type'] = 'rcode';
-                $server['rcode'] = substr($address, strlen('rcode://')) ?: 'success';
             } elseif (preg_match('#^(https|h3|tls|tcp|quic|udp)://(.+)$#', $address, $matches)) {
                 $server['type'] = $matches[1];
                 $parsed = parse_url($address);

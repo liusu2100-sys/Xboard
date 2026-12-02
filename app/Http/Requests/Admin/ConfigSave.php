@@ -2,7 +2,10 @@
 
 namespace App\Http\Requests\Admin;
 
+use App\Protocols\SingBox;
+use App\Support\ClashProfile;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Validator;
 
 class ConfigSave extends FormRequest
 {
@@ -106,12 +109,12 @@ class ConfigSave extends FormRequest
         'password_limit_expire' => 'integer',
         'default_remind_expire' => 'boolean',
         'default_remind_traffic' => 'boolean',
-        'subscribe_template_singbox' => 'nullable',
-        'subscribe_template_clash' => 'nullable',
-        'subscribe_template_clashmeta' => 'nullable',
-        'subscribe_template_stash' => 'nullable',
-        'subscribe_template_surge' => 'nullable',
-        'subscribe_template_surfboard' => 'nullable'
+        'subscribe_template_singbox' => 'nullable|string',
+        'subscribe_template_clash' => 'nullable|string',
+        'subscribe_template_clashmeta' => 'nullable|string',
+        'subscribe_template_stash' => 'nullable|string',
+        'subscribe_template_surge' => 'nullable|string',
+        'subscribe_template_surfboard' => 'nullable|string'
     ];
     /**
      * Get the validation rules that apply to the request.
@@ -121,6 +124,26 @@ class ConfigSave extends FormRequest
     public function rules()
     {
         return self::RULES;
+    }
+
+    public function after(): array
+    {
+        return [function (Validator $validator) {
+            foreach (['clash', 'clashmeta', 'stash', 'singbox'] as $name) {
+                $key = 'subscribe_template_' . $name;
+                $content = $this->input($key);
+                if (!is_string($content) || blank($content)) {
+                    continue;
+                }
+                if ($name === 'singbox') {
+                    if (SingBox::parseTemplate($content) === null) {
+                        $validator->errors()->add($key, 'sing-box 模板需要 JSON 格式的 outbounds 和 route.rules 列表');
+                    }
+                } elseif (ClashProfile::parseTemplate($content) === null) {
+                    $validator->errors()->add($key, '请检查 YAML 语法、proxy-groups 策略组和 rules 规则列表');
+                }
+            }
+        }];
     }
 
     public function messages()

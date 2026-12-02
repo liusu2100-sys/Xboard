@@ -254,7 +254,7 @@ class ConfigController extends Controller
 
                     is_string($content) && str($content)->isJson() => rescue(
                         callback: fn() => json_encode(
-                            value: json_decode($content, associative: true, flags: JSON_THROW_ON_ERROR),
+                            value: json_decode($content, flags: JSON_THROW_ON_ERROR),
                             flags: JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
                         ),
                         rescue: $content,

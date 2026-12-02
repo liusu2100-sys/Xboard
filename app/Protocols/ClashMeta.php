@@ -4,11 +4,10 @@ namespace App\Protocols;
 
 use App\Models\Server;
 use App\Utils\Helper;
-use Illuminate\Support\Facades\File;
 use Symfony\Component\Yaml\Yaml;
-use App\Support\AbstractProtocol;
+use App\Support\ClashProfile;
 
-class ClashMeta extends AbstractProtocol
+class ClashMeta extends ClashProfile
 {
     public $flags = [
         'meta',
@@ -155,112 +154,65 @@ class ClashMeta extends AbstractProtocol
         $servers = $this->servers;
         $user = $this->user;
         $appName = admin_setting('app_name', 'XBoard');
-
-        $config = $this->loadConfig();
+        $config = $this->loadProfile('clashmeta', $appName);
         $proxy = [];
-        $proxies = [];
 
         foreach ($servers as $item) {
             if ($item['type'] === Server::TYPE_SHADOWSOCKS) {
                 array_push($proxy, self::buildShadowsocks($item['password'], $item));
-                array_push($proxies, $item['name']);
             }
             if ($item['type'] === Server::TYPE_VMESS) {
                 array_push($proxy, self::buildVmess($item['password'], $item));
-                array_push($proxies, $item['name']);
             }
             if ($item['type'] === Server::TYPE_TROJAN) {
                 array_push($proxy, self::buildTrojan($item['password'], $item));
-                array_push($proxies, $item['name']);
             }
             if ($item['type'] === Server::TYPE_VLESS) {
                 array_push($proxy, self::buildVless($item['password'], $item));
-                array_push($proxies, $item['name']);
             }
             if ($item['type'] === Server::TYPE_HYSTERIA) {
                 array_push($proxy, self::buildHysteria($item['password'], $item, $user));
-                array_push($proxies, $item['name']);
             }
             if ($item['type'] === Server::TYPE_TUIC) {
                 array_push($proxy, self::buildTuic($item['password'], $item));
-                array_push($proxies, $item['name']);
             }
             if ($item['type'] === Server::TYPE_ANYTLS) {
                 array_push($proxy, self::buildAnyTLS($item['password'], $item));
-                array_push($proxies, $item['name']);
             }
             if ($item['type'] === Server::TYPE_SOCKS) {
                 array_push($proxy, self::buildSocks5($item['password'], $item));
-                array_push($proxies, $item['name']);
             }
             if ($item['type'] === Server::TYPE_HTTP) {
                 array_push($proxy, self::buildHttp($item['password'], $item));
-                array_push($proxies, $item['name']);
             }
             if ($item['type'] === Server::TYPE_MIERU) {
                 array_push($proxy, self::buildMieru($item['password'], $item));
-                array_push($proxies, $item['name']);
             }
         }
 
         $config['proxies'] = array_merge($config['proxies'] ?? [], $proxy);
-        foreach ($config['proxy-groups'] as $k => $v) {
-            if (!is_array($config['proxy-groups'][$k]['proxies']))
-                $config['proxy-groups'][$k]['proxies'] = [];
-            $isFilter = false;
-            foreach ($config['proxy-groups'][$k]['proxies'] as $src) {
-                foreach ($proxies as $dst) {
-                    if (!$this->isRegex($src))
-                        continue;
-                    $isFilter = true;
-                    $config['proxy-groups'][$k]['proxies'] = array_values(array_diff($config['proxy-groups'][$k]['proxies'], [$src]));
-                    if ($this->isMatch($src, $dst)) {
-                        array_push($config['proxy-groups'][$k]['proxies'], $dst);
-                    }
+        $fingerprint = $config['global-client-fingerprint'] ?? null;
+        if (is_string($fingerprint) && $fingerprint !== '') {
+            foreach ($config['proxies'] as &$node) {
+                if (in_array($node['type'] ?? null, ['vmess', 'vless', 'trojan', 'anytls'], true)) {
+                    $node['client-fingerprint'] ??= $fingerprint;
                 }
-                if ($isFilter)
-                    continue;
             }
-            if ($isFilter)
-                continue;
-            $config['proxy-groups'][$k]['proxies'] = array_merge($config['proxy-groups'][$k]['proxies'], $proxies);
+            unset($node);
+            // Older cores can still apply the global setting to external providers.
+            if (empty($config['proxy-providers'])) {
+                unset($config['global-client-fingerprint']);
+            }
         }
-        $config['proxy-groups'] = array_filter($config['proxy-groups'], function ($group) {
-            return $group['proxies'];
-        });
-        $config['proxy-groups'] = array_values($config['proxy-groups']);
+        $config['proxy-groups'] = $this->populateGroups($config['proxy-groups'], array_column($proxy, 'name'));
         $config = $this->buildRules($config);
 
         $yaml = Yaml::dump($config, 2, 4, Yaml::DUMP_EMPTY_ARRAY_AS_SEQUENCE);
-        $yaml = str_replace('$app_name', admin_setting('app_name', 'XBoard'), $yaml);
         return response($yaml)
             ->header('content-type', 'text/yaml')
             ->header('subscription-userinfo', "upload={$user['u']}; download={$user['d']}; total={$user['transfer_enable']}; expire={$user['expired_at']}")
             ->header('profile-update-interval', '24')
             ->header('content-disposition', 'attachment;filename*=UTF-8\'\'' . rawurlencode($appName));
-    }
-
-    private function loadConfig(): array
-    {
-        $fallback = File::get(base_path(self::DEFAULT_TEMPLATE_FILE));
-        $template = subscribe_template('clashmeta') ?: $fallback;
-
-        try {
-            $config = Yaml::parse($template);
-        } catch (\Throwable) {
-            $config = null;
-        }
-
-        if (!is_array($config)
-            || !is_array($config['proxy-groups'] ?? null)
-            || !is_array($config['rules'] ?? null)) {
-            $config = Yaml::parse($fallback);
-        }
-
-        $config['proxies'] = is_array($config['proxies'] ?? null) ? $config['proxies'] : [];
-        $config['dns'] = is_array($config['dns'] ?? null) ? $config['dns'] : [];
-
-        return $config;
     }
 
     /**

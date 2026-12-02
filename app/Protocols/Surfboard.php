@@ -67,14 +67,12 @@ class Surfboard extends AbstractProtocol
         }
 
         $config = subscribe_template('surfboard');
+        if (blank($config)) {
+            $config = File::get(base_path(self::DEFAULT_TEMPLATE_FILE));
+        }
+
         // Subscription link
         $subsURL = Helper::getSubscribeUrl($user['token']);
-        $subsDomain = request()->header('Host');
-
-        $config = str_replace('$subs_link', $subsURL, $config);
-        $config = str_replace('$subs_domain', $subsDomain, $config);
-        $config = str_replace('$proxies', $proxies, $config);
-        $config = str_replace('$proxy_group', rtrim($proxyGroup, ', '), $config);
 
         $upload = round($user['u'] / (1024 * 1024 * 1024), 2);
         $download = round($user['d'] / (1024 * 1024 * 1024), 2);
@@ -83,7 +81,13 @@ class Surfboard extends AbstractProtocol
         $unusedTraffic = $totalTraffic - $useTraffic;
         $expireDate = $user['expired_at'] === NULL ? '长期有效' : date('Y-m-d H:i:s', $user['expired_at']);
         $subscribeInfo = "title={$appName}订阅信息, content=上传流量：{$upload}GB\\n下载流量：{$download}GB\\n剩余流量：{$unusedTraffic}GB\\n套餐流量：{$totalTraffic}GB\\n到期时间：{$expireDate}";
-        $config = str_replace('$subscribe_info', $subscribeInfo, $config);
+        $config = strtr($config, [
+            '$subs_link' => $subsURL,
+            '$subs_domain' => parse_url($subsURL, PHP_URL_HOST) ?: request()->getHost(),
+            '$proxies' => $proxies,
+            '$proxy_group' => $proxyGroup === '' ? 'REJECT' : rtrim($proxyGroup, ', '),
+            '$subscribe_info' => $subscribeInfo,
+        ]);
 
         return response($config, 200)
             ->header('content-disposition', "attachment;filename*=UTF-8''" . rawurlencode($appName) . ".conf");
