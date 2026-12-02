@@ -1,0 +1,46 @@
+/* 首页在 Rocket 里新增的部分：Logo 图片、套餐加载提示、套餐周期、不支持的套餐项 */
+.nb-home {
+    min-height: 100vh;
+}
+
+/* 大标题按标点、空格换行（keep-all）；整句没有标点又放不下时任意处断开，避免被裁掉。
+   想控制断开的位置，在宣传语里加空格或逗号。 */
+.nb-home .rocket-hero h1 {
+    overflow-wrap: anywhere;
+}
+
+.nb-home .brand-mark img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    border-radius: inherit;
+}
+
+.nb-home .rocket-pricing > .nb-plans-status {
+    flex: 1 1 100%;
+    margin: 0;
+    text-align: center;
+    color: var(--rocket-muted);
+}
+
+.nb-home .nb-plans-status a {
+    margin-left: 8px;
+    color: #c4b5fd;
+}
+
+.nb-home .pricing-card .nb-plan-periods {
+    margin: -2px 0 14px;
+    font-size: 13px;
+    color: #a5b4fc;
+}
+
+.nb-home .pricing-features li.is-off {
+    color: var(--rocket-muted);
+    opacity: .6;
+}
+
+.nb-home .pricing-features li.is-off::before {
+    content: '×';
+    background: rgba(148, 163, 184, .15);
+    color: #94a3b8;
+}

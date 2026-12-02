@@ -1,496 +1,454 @@
 <template>
-  <div class="home-page">
-    <header class="home-nav">
-      <router-link to="/home" class="home-nav__brand">
-        <span class="home-nav__logo"><Icon name="zap" :size="22" /></span>
-        <span>{{ siteTitle }}</span>
+  <div class="nb-home">
+    <header class="rocket-nav">
+      <router-link class="brand" to="/home" @click="goTop">
+        <span class="brand-mark" aria-hidden="true" v-html="brandMark"></span>
+        {{ site.brand }}
       </router-link>
-      <nav class="home-nav__links">
-        <router-link to="/dashboard">我的面板</router-link>
-        <router-link to="/shop">购买套餐</router-link>
-        <router-link to="/invite">我的邀请</router-link>
-        <router-link to="/profile">账号设置</router-link>
-        <button type="button" @click="menuOpen = !menuOpen">
-          <Icon name="menu" :size="17" />
-          <span>全部菜单</span>
-        </button>
+      <nav class="links" aria-label="首页导航">
+        <a v-for="item in navLinks" :key="item.id" :href="'#' + item.id" @click.prevent="goSection(item.id)">{{ item.label }}</a>
       </nav>
-      <div class="home-nav__actions">
-        <router-link :to="auth.isLoggedIn ? '/dashboard' : '/login'" class="home-nav__ghost">
-          {{ auth.isLoggedIn ? '进入面板' : '登录' }}
-        </router-link>
-        <router-link to="/register" class="home-nav__primary">立即体验</router-link>
+      <div class="actions">
+        <template v-if="!auth.isLoggedIn">
+          <router-link class="rocket-btn-ghost" to="/login">登录</router-link>
+          <router-link v-if="site.registerEnabled" class="rocket-btn-primary" to="/register">免费注册</router-link>
+        </template>
+        <router-link v-else class="rocket-btn-primary" to="/dashboard">进入用户中心</router-link>
+        <details ref="menuEl" class="rocket-menu">
+          <summary aria-label="打开菜单"><span></span></summary>
+          <div class="rocket-menu__panel" @click="closeMenu">
+            <a v-for="item in navLinks" :key="item.id" :href="'#' + item.id" @click.prevent="goSection(item.id)">{{ item.label }}</a>
+            <router-link v-if="!auth.isLoggedIn" to="/login">登录</router-link>
+            <router-link v-else to="/dashboard">用户中心</router-link>
+          </div>
+        </details>
       </div>
-      <button class="home-nav__menu" type="button" @click="menuOpen = !menuOpen">
-        <Icon name="menu" :size="22" />
-      </button>
     </header>
 
-    <transition name="home-menu">
-      <div v-if="menuOpen" class="home-menu">
-        <router-link v-for="item in menuItems" :key="item.to" :to="item.to" @click="menuOpen = false">
-          <Icon :name="item.icon" :size="18" />
-          <span>{{ item.label }}</span>
-        </router-link>
-      </div>
-    </transition>
-
     <main>
-      <section class="hero">
-        <div class="hero__content">
-          <div class="hero__brand">{{ siteTitle }}</div>
-          <h1>{{ homeSlogan }}</h1>
-          <p>获取与全球数百内容供应商互联的网络加速服务，高速访问流媒体、AI、社交与开发者工具。</p>
-          <div class="hero__actions">
-            <router-link to="/register" class="hero__primary">立即体验</router-link>
-            <router-link to="/shop" class="hero__secondary">查看套餐</router-link>
-          </div>
-          <div class="hero__chips">
-            <span>流媒体解锁</span>
-            <span>全中转节点</span>
-            <span>全终端支持</span>
-            <span>隧道加密</span>
-            <span>稳定在线</span>
-          </div>
-        </div>
-        <div class="hero__visual" aria-hidden="true">
-          <div class="orbit orbit--outer"></div>
-          <div class="orbit orbit--middle"></div>
-          <div class="planet">
-            <div class="planet__grid"></div>
-            <span>2000Mbps</span>
-          </div>
-          <div class="signal signal--a">YouTube</div>
-          <div class="signal signal--b">ChatGPT</div>
-          <div class="signal signal--c">Telegram</div>
-          <div class="signal signal--d">Netflix</div>
-        </div>
-      </section>
-
-      <section class="device-section">
-        <div class="section-heading">
-          <span>App Clients</span>
-          <h2>覆盖常用终端</h2>
-        </div>
-        <div class="device-grid">
-          <router-link v-for="device in devices" :key="device.name" to="/knowledge" class="device-card">
-            <Icon :name="device.icon" :size="30" />
-            <h3>{{ device.name }}</h3>
-            <p>{{ device.desc }}</p>
-          </router-link>
-        </div>
-      </section>
-
-      <section class="nodes-section">
-        <div class="section-heading">
-          <span>Global Network</span>
-          <h2>全球节点覆盖</h2>
-        </div>
-        <div class="country-grid">
-          <div v-for="country in countries" :key="country" class="country-card">
-            <span>{{ country }}</span>
-            <strong>可用</strong>
-          </div>
-        </div>
-      </section>
-
-      <section class="plans-section">
-        <div class="section-heading">
-          <span>Pricing</span>
-          <h2>选择适合你的套餐</h2>
-        </div>
-        <div class="home-plan-grid">
-          <div v-for="plan in plans" :key="plan.name" class="home-plan">
-            <h3>{{ plan.name }}</h3>
-            <div class="home-plan__price">
-              <span>¥</span>
-              <strong>{{ plan.price }}</strong>
-              <em>/ 月</em>
+      <section class="rocket-hero">
+        <div class="rocket-hero-inner">
+          <div class="rocket-hero-content">
+            <SmartLink v-if="site.announcement && site.announcementUrl" class="rocket-hero-kicker is-announce" :href="site.announcementUrl">
+              <b>公告</b>{{ announcementText }}<i aria-hidden="true">→</i>
+            </SmartLink>
+            <span v-else-if="site.announcement" class="rocket-hero-kicker is-announce"><b>公告</b>{{ announcementText }}</span>
+            <span v-else class="rocket-hero-kicker"><i class="live-dot" aria-hidden="true"></i>{{ site.misc.heroKicker }}</span>
+            <h1>{{ site.heroTitle }}</h1>
+            <p v-if="site.subtitle">{{ site.subtitle }}</p>
+            <div class="rocket-hero-actions">
+              <template v-if="auth.isLoggedIn">
+                <router-link class="rocket-btn-primary" to="/dashboard">进入用户中心</router-link>
+                <router-link class="rocket-btn-ghost" to="/shop">购买套餐</router-link>
+              </template>
+              <template v-else-if="site.registerEnabled">
+                <router-link class="rocket-btn-primary" to="/register">免费注册</router-link>
+                <router-link class="rocket-btn-ghost" to="/login">登录</router-link>
+              </template>
+              <template v-else>
+                <router-link class="rocket-btn-primary" to="/login">登录用户中心</router-link>
+                <router-link class="rocket-btn-ghost" to="/shop">购买套餐</router-link>
+              </template>
             </div>
-            <ul>
-              <li v-for="feature in plan.features" :key="feature">{{ feature }}</li>
+            <dl v-if="site.stats.length" class="rocket-stats" :style="{ '--stat-cols': site.stats.length }">
+              <div v-for="(stat, index) in site.stats" :key="index">
+                <dt>{{ stat.value }}</dt>
+                <dd>{{ stat.label }}</dd>
+              </div>
+            </dl>
+          </div>
+
+          <!-- 动画脚本会直接改这里的节点，v-once 让 Vue 不再重绘 -->
+          <div ref="heroEl" v-once class="hero-visual" aria-hidden="true" :data-countries="JSON.stringify(heroList)">
+            <canvas class="hv-canvas" :data-nodes="JSON.stringify(site.countries.map((c) => c.code))"></canvas>
+            <svg class="hv-globe" viewBox="0 0 520 520" role="presentation" focusable="false">
+              <defs>
+                <radialGradient id="hv-halo" cx="50%" cy="50%" r="50%">
+                  <stop offset="62%" stop-color="#6366f1" stop-opacity=".38" />
+                  <stop offset="100%" stop-color="#6366f1" stop-opacity="0" />
+                </radialGradient>
+                <radialGradient id="hv-sphere" cx="36%" cy="30%" r="75%">
+                  <stop offset="0%" stop-color="#4053d6" />
+                  <stop offset="45%" stop-color="#1e2a7a" />
+                  <stop offset="100%" stop-color="#070b26" />
+                </radialGradient>
+                <radialGradient id="hv-shade" cx="34%" cy="28%" r="80%">
+                  <stop offset="0%" stop-color="#fff" stop-opacity=".16" />
+                  <stop offset="45%" stop-color="#fff" stop-opacity="0" />
+                  <stop offset="100%" stop-color="#000" stop-opacity=".55" />
+                </radialGradient>
+                <pattern id="hv-dots" width="12" height="12" patternUnits="userSpaceOnUse">
+                  <circle cx="6" cy="6" r="1.1" fill="#a5b4fc" />
+                </pattern>
+                <clipPath id="hv-clip"><circle :cx="globe.cx" :cy="globe.cy" :r="globe.r" /></clipPath>
+              </defs>
+              <circle :cx="globe.cx" :cy="globe.cy" r="250" fill="url(#hv-halo)" />
+              <g transform="rotate(-16 260 260)">
+                <path class="hv-orbit" d="M10 260 A250 62 0 0 1 510 260" />
+              </g>
+              <circle :cx="globe.cx" :cy="globe.cy" :r="globe.r" fill="url(#hv-sphere)" />
+              <g clip-path="url(#hv-clip)">
+                <rect x="70" y="70" width="380" height="380" fill="url(#hv-dots)" opacity=".22" />
+                <g class="hv-grid hv-lat" v-html="globe.latitudes"></g>
+                <g class="hv-grid hv-meridians" v-html="globe.meridians"></g>
+                <g class="hv-grid hv-meridians-static" v-html="globe.staticMeridians"></g>
+              </g>
+              <circle :cx="globe.cx" :cy="globe.cy" :r="globe.r" fill="url(#hv-shade)" />
+              <circle class="hv-rim" :cx="globe.cx" :cy="globe.cy" :r="globe.r" />
+              <g class="hv-arcs" v-html="globe.arcs"></g>
+              <g class="hv-packets" v-html="globe.packets"></g>
+              <g v-html="globe.dots"></g>
+              <g transform="rotate(-16 260 260)">
+                <path class="hv-orbit" d="M510 260 A250 62 0 0 1 10 260" />
+                <g class="hv-satellite">
+                  <circle r="9" fill="#a78bfa" opacity=".25" />
+                  <circle r="4.5" fill="#e9d5ff" />
+                  <animateMotion dur="14s" repeatCount="indefinite" path="M10 260 A250 62 0 0 1 510 260 A250 62 0 0 1 10 260" />
+                  <animate attributeName="opacity" values=".15;.15;1;1;.15" keyTimes="0;.42;.55;.92;1" dur="14s" repeatCount="indefinite" />
+                </g>
+              </g>
+            </svg>
+            <div class="hv-card hv-card--a hv-summary">
+              <span class="hv-stack">
+                <template v-for="country in heroList.slice(0, 4)" :key="country.code">
+                  <img v-if="flagSrc(country.code)" class="node-flag" :src="flagSrc(country.code)" :alt="country.name" width="28" height="20" loading="lazy" decoding="async"><b v-else>{{ flagEmoji(country.code) }}</b>
+                </template>
+                <em v-if="heroList.length > 4">+{{ heroList.length - 4 }}</em>
+              </span>
+              <div><strong>{{ site.misc.globeTitle }}</strong><small><i class="hv-online"></i>{{ site.misc.globeStatus }}</small></div>
+            </div>
+            <div v-for="(country, slot) in heroList.slice(0, 6)" :key="'slot' + slot" class="hv-card hv-country" :class="['hv-slot-' + (slot + 1), { 'is-active': slot === 0 }]" data-hv-slot :data-code="country.code">
+              <span class="hv-flag" v-html="country.flag"></span>
+              <div><strong>{{ country.name }}</strong><small><i class="hv-online"></i><span>{{ country.status }}</span></small></div>
+              <span class="hv-signal" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+            </div>
+            <div class="hv-ticker">
+              <div class="hv-ticker__track">
+                <template v-for="copy in 2" :key="'copy' + copy">
+                  <span v-for="country in heroList" :key="copy + country.code" class="hv-ticker__item"><img v-if="flagSrc(country.code)" class="node-flag" :src="flagSrc(country.code)" :alt="country.name" width="28" height="20" loading="lazy" decoding="async"><b v-else>{{ flagEmoji(country.code) }}</b>{{ country.name }}<i class="hv-online"></i></span>
+                </template>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section v-if="site.countries.length" id="nodes" class="rocket-section">
+        <div class="rocket-section-head">
+          <span class="rocket-eyebrow">{{ site.sections.nodes.eyebrow }}</span>
+          <h2>{{ site.sections.nodes.title }}</h2>
+          <p><template v-for="(seg, index) in site.sections.nodes.descParts" :key="index"><strong v-if="seg.accent" class="accent">{{ seg.text }}</strong><template v-else>{{ seg.text }}</template></template></p>
+        </div>
+        <div class="rocket-nodes">
+          <div v-for="(country, index) in site.countries" :key="index" class="node-pill">
+            <img v-if="flagSrc(country.code)" class="node-flag" :src="flagSrc(country.code)" :alt="country.name" width="28" height="20" loading="lazy" decoding="async"><b v-else>{{ flagEmoji(country.code) }}</b>
+            <strong>{{ country.name }}</strong>
+            <span><i aria-hidden="true"></i>{{ country.status || '可用' }}</span>
+          </div>
+        </div>
+      </section>
+
+      <section v-if="site.features.length" id="features" class="rocket-section">
+        <div class="rocket-section-head">
+          <span class="rocket-eyebrow">{{ site.sections.features.eyebrow }}</span>
+          <h2>{{ site.sections.features.title }}</h2>
+          <p>{{ site.sections.features.description }}</p>
+        </div>
+        <div class="rocket-features">
+          <article v-for="(feature, index) in site.features" :key="index" class="feature-card">
+            <span class="feature-icon" :class="'tone-' + (index % 6)" aria-hidden="true" v-html="icon(FEATURE_ICONS[index % 6])"></span>
+            <h3>{{ feature.title }}</h3>
+            <p v-if="feature.description">{{ feature.description }}</p>
+          </article>
+        </div>
+      </section>
+
+      <section v-if="site.clients.length" id="clients" class="rocket-section">
+        <div class="rocket-section-head">
+          <span class="rocket-eyebrow">{{ site.sections.clients.eyebrow }}</span>
+          <h2>{{ site.sections.clients.title }}</h2>
+          <p>{{ site.sections.clients.description }}</p>
+        </div>
+        <div class="rocket-bento">
+          <article v-for="(client, index) in site.clients" :key="index" class="bento-card" :class="bentoClass(client.platform)">
+            <div v-if="bentoClass(client.platform) === 'bento-mac'" class="mock mock-laptop" aria-hidden="true">
+              <div class="mock-laptop__screen">
+                <div class="mock-laptop__bar"><i></i><i></i><i></i></div>
+                <div class="mock-laptop__body"><div class="mock-side"><b></b><b></b><b></b><b></b></div><div class="mock-app" v-html="mockHtml"></div></div>
+              </div>
+              <div class="mock-laptop__base"></div>
+            </div>
+            <div v-else-if="bentoClass(client.platform) === 'bento-ios'" class="mock mock-phone" aria-hidden="true">
+              <div class="mock-phone__screen"><span class="mock-phone__island"></span><div class="mock-app" v-html="mockHtml"></div></div>
+            </div>
+            <span v-else class="mock-watermark" aria-hidden="true" v-html="icon(watermarkIcon(bentoClass(client.platform)))"></span>
+            <div class="bento-top">
+              <span class="bento-icon" v-html="icon(platformIcon(client.platform)) + escapeHtml(platformLabel(client.platform))"></span>
+              <span v-if="client.tag" class="bento-tag">{{ client.tag }}</span>
+            </div>
+            <h3>{{ client.title }}</h3>
+            <p v-if="client.description">{{ client.description }}</p>
+            <div v-if="client.downloadUrl || client.docUrl" class="bento-links">
+              <SmartLink v-if="client.downloadUrl" :href="client.downloadUrl" new-tab>下载客户端<i aria-hidden="true">↗</i></SmartLink>
+              <SmartLink v-if="client.docUrl" :href="client.docUrl" new-tab>使用教程</SmartLink>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <section id="steps" class="rocket-section rocket-steps-wrap">
+        <div class="rocket-section-head">
+          <span class="rocket-eyebrow">{{ site.sections.steps.eyebrow }}</span>
+          <h2>{{ site.sections.steps.title }}</h2>
+          <p>{{ site.sections.steps.description }}</p>
+        </div>
+        <ol class="rocket-steps">
+          <li>
+            <span class="step-no">01</span>
+            <h3>{{ site.registerEnabled ? site.steps[0].title : '登录用户中心' }}</h3>
+            <p>{{ site.registerEnabled ? site.steps[0].description : '使用账号登录用户中心，所有订阅和订单都在这里统一管理。' }}</p>
+            <router-link :to="site.registerEnabled ? '/register' : '/login'">{{ site.registerEnabled ? '立即注册' : '前往登录' }} →</router-link>
+          </li>
+          <li>
+            <span class="step-no">02</span>
+            <h3>{{ site.steps[1].title }}</h3>
+            <p>{{ site.steps[1].description }}</p>
+            <a v-if="plansState !== 'empty'" href="#plans" @click.prevent="goSection('plans')">查看套餐 →</a>
+            <router-link v-else to="/shop">查看套餐 →</router-link>
+          </li>
+          <li>
+            <span class="step-no">03</span>
+            <h3>{{ site.steps[2].title }}</h3>
+            <p>{{ site.steps[2].description }}</p>
+            <a v-if="site.clients.length" href="#clients" @click.prevent="goSection('clients')">下载客户端 →</a>
+            <router-link v-else to="/dashboard">前往用户中心 →</router-link>
+          </li>
+        </ol>
+      </section>
+
+      <section class="rocket-apps-wall">
+        <div class="rocket-apps-content">
+          <h3>{{ site.sections.apps.eyebrow }}</h3>
+          <h2>{{ site.sections.apps.title }}</h2>
+          <p>{{ site.sections.apps.description }}</p>
+          <ul v-if="site.apps.length" class="rocket-app-chips">
+            <li v-for="app in site.apps" :key="app">{{ app }}</li>
+          </ul>
+        </div>
+      </section>
+
+      <section v-if="plansState !== 'empty'" id="plans" class="rocket-section">
+        <div class="rocket-section-head">
+          <span class="rocket-eyebrow">{{ site.sections.plans.eyebrow }}</span>
+          <h2>{{ site.sections.plans.title }}</h2>
+          <p>{{ site.plansNote }}</p>
+        </div>
+        <div class="rocket-pricing">
+          <p v-if="plansState === 'loading'" class="nb-plans-status">正在加载套餐…<router-link to="/shop">直接进入购买页</router-link></p>
+          <p v-else-if="plansState === 'error'" class="nb-plans-status">暂时无法加载套餐列表。<router-link to="/shop">进入用户中心查看</router-link></p>
+          <div v-for="plan in plans" :key="plan.id" class="pricing-card" :class="{ premium: plan.premium }">
+            <span v-if="plan.badge" class="pricing-badge">{{ plan.badge }}</span>
+            <h3>{{ plan.name }}</h3>
+            <div class="price">{{ plan.price }}<small v-if="plan.unit">{{ ' ' + plan.unit }}</small></div>
+            <p v-if="plan.periods" class="nb-plan-periods">{{ plan.periods }}</p>
+            <p>{{ plan.description }}</p>
+            <ul class="pricing-features">
+              <li v-for="(item, index) in plan.items" :key="index" :class="{ 'is-off': !item.on }">{{ item.text }}</li>
             </ul>
-            <router-link to="/shop">立即购买</router-link>
+            <router-link :class="plan.premium ? 'rocket-btn-primary' : 'rocket-btn-ghost'" :to="{ path: '/shop', query: { plan: String(plan.id) } }">立即订阅</router-link>
+          </div>
+        </div>
+      </section>
+
+      <section id="security" class="rocket-section">
+        <div class="rocket-section-head">
+          <span class="rocket-eyebrow">{{ site.sections.security.eyebrow }}</span>
+          <h2>{{ site.sections.security.title }}</h2>
+          <p>{{ site.sections.security.description }}</p>
+        </div>
+        <div class="rocket-flow">
+          <div class="flow-stage">
+            <span class="flow-icon" v-html="icon('devices')"></span>
+            <strong>{{ site.securityFlow[0].title }}</strong>
+            <small>{{ site.securityFlow[0].description }}</small>
+          </div>
+          <div class="flow-link"><i></i><i></i><i></i><span class="flow-lock" v-html="icon('shield')"></span></div>
+          <div class="flow-tunnel">
+            <div class="flow-step">
+              <span class="flow-icon" v-html="icon('rocket')"></span>
+              <strong>{{ site.securityFlow[1].title }}</strong>
+              <small>{{ site.securityFlow[1].description }}</small>
+            </div>
+            <div class="flow-step">
+              <span class="flow-icon" v-html="icon('shield')"></span>
+              <strong>{{ site.securityFlow[2].title }}</strong>
+              <small>{{ site.securityFlow[2].description }}</small>
+            </div>
+            <div class="flow-step">
+              <span class="flow-icon" v-html="icon('globe')"></span>
+              <strong>{{ site.securityFlow[3].title }}</strong>
+              <small>{{ site.securityFlow[3].description }}</small>
+            </div>
+          </div>
+          <div class="flow-link"><i></i><i></i><i></i></div>
+          <div class="flow-stage flow-services">
+            <span class="flow-icon" v-html="icon('play')"></span>
+            <strong>{{ site.securityFlow[4].title }}</strong>
+            <small>{{ site.securityFlow[4].description }}</small>
+          </div>
+        </div>
+      </section>
+
+      <section v-if="site.faqs.length" id="faq" class="rocket-section rocket-faq-wrap">
+        <div class="rocket-section-head">
+          <span class="rocket-eyebrow">{{ site.sections.faq.eyebrow }}</span>
+          <h2>{{ site.sections.faq.title }}</h2>
+          <p>{{ site.sections.faq.description }}</p>
+        </div>
+        <div class="rocket-faq">
+          <details v-for="(faq, index) in site.faqs" :key="index" :open="index === 0">
+            <summary>{{ faq.question }}</summary>
+            <p v-if="faq.answer">{{ faq.answer }}</p>
+          </details>
+        </div>
+      </section>
+
+      <section id="service" class="rocket-section">
+        <div class="rocket-cta">
+          <div>
+            <span class="rocket-eyebrow">{{ site.sections.service.eyebrow }}</span>
+            <h2>{{ site.serviceTitle }}</h2>
+            <p>{{ site.serviceDescription }}</p>
+          </div>
+          <div class="rocket-cta-actions">
+            <router-link v-if="auth.isLoggedIn" class="rocket-btn-primary" to="/dashboard">进入用户中心</router-link>
+            <router-link v-else class="rocket-btn-primary" :to="site.registerEnabled ? '/register' : '/login'">{{ site.registerEnabled ? '免费注册' : '登录用户中心' }}</router-link>
+            <SmartLink class="rocket-btn-ghost" :href="site.serviceUrl">{{ site.serviceLabel }}</SmartLink>
           </div>
         </div>
       </section>
     </main>
+
+    <footer class="rocket-footer">
+      <div class="rocket-footer-grid">
+        <div class="rocket-footer-brand">
+          <router-link class="brand" to="/home" @click="goTop"><span class="brand-mark" aria-hidden="true" v-html="brandMark"></span>{{ site.brand }}</router-link>
+          <p>{{ site.subtitle }}</p>
+        </div>
+        <nav aria-label="产品">
+          <h4>产品</h4>
+          <a v-for="item in navLinks" :key="item.id" :href="'#' + item.id" @click.prevent="goSection(item.id)">{{ item.label }}</a>
+        </nav>
+        <nav aria-label="账户">
+          <h4>账户</h4>
+          <router-link to="/dashboard">用户中心</router-link>
+          <router-link v-if="site.registerEnabled && !auth.isLoggedIn" to="/register">注册账号</router-link>
+          <router-link to="/shop">购买套餐</router-link>
+          <router-link to="/knowledge">使用文档</router-link>
+        </nav>
+      </div>
+      <div class="rocket-footer-bottom">
+        <span>{{ site.misc.footerCopyright }}</span>
+      </div>
+    </footer>
   </div>
 </template>
 
 <script setup>
-import { computed, ref } from 'vue'
-import Icon from '@/components/ui/Icon.vue'
+// 宣传首页：由 Netboard 首页移植，文案和列表来自主题设置，套餐实时读取 Xboard 的公开接口
+import { computed, defineComponent, h, onBeforeUnmount, onMounted, ref } from 'vue'
+import { RouterLink } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
+import { getGuestPlans } from '@/api/user'
+import { mountHeroVisual } from './heroGlobe.js'
+import {
+  FEATURE_ICONS, bentoClass, escapeHtml, flagEmoji, flagSrc, globeGeometry, heroCountries,
+  icon, mockScreen, planCards, platformIcon, platformLabel, readHomeSettings, routePath, watermarkIcon,
+} from './homeContent.js'
+import './home-reset.css'
+import './netboard-home.css'
+import './home-extra.css'
 
 const auth = useAuthStore()
-const menuOpen = ref(false)
-const siteTitle = computed(() => window.settings?.title || 'Rocket')
-const homeSlogan = computed(() => window.settings?.home_slogan || '无限制畅享全球网络加速')
+const site = readHomeSettings()
+const globe = globeGeometry()
+const heroList = heroCountries(site.countries)
+const brandMark = site.logo ? `<img src="${escapeHtml(site.logo)}" alt="">` : icon('rocket')
+const mockHtml = mockScreen(site.countries)
+const announcementText = [...site.announcement].length > 47 ? [...site.announcement].slice(0, 47).join('') + '…' : site.announcement
 
-const menuItems = [
-  { to: '/dashboard', icon: 'home', label: '我的面板' },
-  { to: '/shop', icon: 'shop', label: '购买套餐' },
-  { to: '/invite', icon: 'invite', label: '我的邀请' },
-  { to: '/profile', icon: 'settings', label: '账号设置' },
-  { to: '/gift-card', icon: 'gift', label: '礼品卡兑换' },
-  { to: '/cdkey', icon: 'credit-card', label: 'CDKEY 兑换' },
-]
+const menuEl = ref(null)
+const heroEl = ref(null)
+const plans = ref([])
+const plansState = ref('loading') // loading | ready | empty | error
+let destroyHero = null
 
-const devices = [
-  { name: 'MacOS', icon: 'monitor', desc: '桌面端稳定连接' },
-  { name: 'iOS', icon: 'shield', desc: '移动端快速导入' },
-  { name: 'Windows', icon: 'monitor', desc: '常用客户端支持' },
-  { name: 'Android', icon: 'zap', desc: '多协议灵活使用' },
-]
+const navLinks = computed(() => {
+  const links = []
+  if (site.features.length) links.push({ id: 'features', label: '产品优势' })
+  if (plansState.value !== 'empty') links.push({ id: 'plans', label: '套餐定价' })
+  if (site.clients.length) links.push({ id: 'clients', label: '客户端' })
+  if (site.countries.length) links.push({ id: 'nodes', label: '全球节点' })
+  if (site.faqs.length) links.push({ id: 'faq', label: '常见问题' })
+  links.push({ id: 'service', label: '服务支持' })
+  return links
+})
 
-const countries = ['中国香港', '日本', '新加坡', '美国', '德国', '英国', '韩国', '加拿大', '澳大利亚', '台湾', '荷兰', '法国']
+function reduceMotion() {
+  return window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+}
 
-const plans = [
-  { name: 'Basic 基础套餐', price: '18.88', features: ['每月 100G 流量', '3 台设备同时在线', '最高 100Mbps'] },
-  { name: 'Standard 进阶套餐', price: '38.88', features: ['每月 300G 流量', '5 台设备同时在线', '最高 300Mbps'] },
-  { name: 'Pro 高速套餐', price: '68.88', features: ['每月 500G 流量', '10 台设备同时在线', '高峰稳定优化'] },
-]
+function closeMenu() {
+  menuEl.value?.removeAttribute('open')
+}
+
+// 页内跳转：单页应用的地址 # 后面是路由，不能用锚点，改成直接滚动
+function goSection(id) {
+  closeMenu()
+  document.getElementById(id)?.scrollIntoView({ behavior: reduceMotion() ? 'auto' : 'smooth', block: 'start' })
+}
+
+function goTop() {
+  closeMenu()
+  window.scrollTo({ top: 0, behavior: reduceMotion() ? 'auto' : 'smooth' })
+}
+
+// 站内页面（/#/ticket）用路由跳转，页内区块（#faq）滚动过去，其他链接正常打开
+const SmartLink = defineComponent({
+  props: { href: { type: String, required: true }, newTab: Boolean },
+  setup(props, { slots }) {
+    return () => {
+      const path = routePath(props.href)
+      if (path) return h(RouterLink, { to: path }, slots)
+      if (/^#[^/]/.test(props.href)) {
+        return h('a', { href: props.href, onClick: (e) => { e.preventDefault(); goSection(props.href.slice(1)) } }, slots.default?.())
+      }
+      const external = props.newTab && /^https?:/i.test(props.href)
+      return h('a', { href: props.href, ...(external ? { target: '_blank', rel: 'noopener' } : {}) }, slots.default?.())
+    }
+  },
+})
+
+async function loadPlans() {
+  try {
+    const list = planCards(await getGuestPlans(), site.currency)
+    plans.value = list
+    plansState.value = list.length ? 'ready' : 'empty'
+  } catch {
+    plansState.value = 'error'
+  }
+}
+
+onMounted(() => {
+  document.documentElement.classList.add('nb-home-active')
+  window.scrollTo(0, 0)
+  if (heroEl.value) destroyHero = mountHeroVisual(heroEl.value)
+  loadPlans()
+})
+
+onBeforeUnmount(() => {
+  document.documentElement.classList.remove('nb-home-active')
+  if (destroyHero) destroyHero()
+  destroyHero = null
+})
 </script>
-
-<style scoped>
-.home-page {
-  min-height: 100vh;
-  color: var(--c-text-1);
-  background:
-    linear-gradient(180deg, rgba(20, 184, 166, 0.12), transparent 760px),
-    var(--c-bg-shell, var(--c-bg-base));
-}
-.home-nav {
-  position: sticky;
-  top: 0;
-  z-index: 20;
-  max-width: 1320px;
-  height: 78px;
-  margin: 0 auto;
-  padding: 0 28px;
-  display: flex;
-  align-items: center;
-  gap: 24px;
-  background: rgba(255, 255, 255, 0.78);
-  backdrop-filter: blur(18px);
-}
-.home-nav__brand {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  color: var(--c-text-1);
-  font-size: 1.25rem;
-  font-weight: 800;
-}
-.home-nav__logo {
-  width: 40px;
-  height: 40px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--c-primary-hover);
-  background: rgba(15,159,138,0.12);
-  border: 1px solid rgba(15,159,138,0.34);
-  border-radius: var(--r-sm);
-}
-.home-nav__links {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-}
-.home-nav__links a,
-.home-nav__links button {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 10px 14px;
-  color: var(--c-text-2);
-  border-radius: var(--r-sm);
-  font-size: var(--fs-sm);
-  font-weight: var(--fw-semibold);
-}
-.home-nav__links a:hover,
-.home-nav__links button:hover {
-  color: var(--c-primary-hover);
-  background: rgba(15,159,138,0.1);
-}
-.home-nav__actions {
-  display: flex;
-  gap: 10px;
-}
-.home-nav__ghost,
-.home-nav__primary,
-.hero__primary,
-.hero__secondary {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 40px;
-  padding: 0 16px;
-  border-radius: var(--r-sm);
-  font-weight: var(--fw-bold);
-}
-.home-nav__ghost,
-.hero__secondary {
-  color: var(--c-text-1);
-  background: var(--c-bg-elevated);
-  border: 1px solid var(--c-border);
-}
-.home-nav__primary,
-.hero__primary {
-  color: #fff;
-  background: var(--gradient-primary);
-  box-shadow: var(--shadow-glow);
-}
-.home-nav__menu { display: none; color: var(--c-text-1); }
-.home-menu {
-  position: fixed;
-  top: 78px;
-  right: 18px;
-  z-index: 30;
-  width: 240px;
-  padding: 10px;
-  background: var(--gradient-panel);
-  border: 1px solid var(--c-border);
-  border-radius: var(--r-lg);
-  box-shadow: var(--shadow-lg);
-}
-.home-menu a {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 12px;
-  color: var(--c-text-2);
-  border-radius: var(--r-sm);
-}
-.home-menu a:hover {
-  color: var(--c-primary-hover);
-  background: rgba(15,159,138,0.1);
-}
-main {
-  max-width: 1320px;
-  margin: 0 auto;
-  padding: 42px 28px 80px;
-}
-.hero {
-  position: relative;
-  min-height: calc(100vh - 120px);
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(360px, 0.8fr);
-  align-items: center;
-  gap: 48px;
-}
-.hero__brand {
-  color: var(--c-primary-hover);
-  font-weight: 800;
-  margin-bottom: 18px;
-}
-.hero h1 {
-  max-width: 780px;
-  margin: 0;
-  font-size: clamp(2.6rem, 7vw, 6.4rem);
-  line-height: 1.02;
-  letter-spacing: 0;
-}
-.hero p {
-  max-width: 640px;
-  margin: 24px 0 0;
-  color: var(--c-text-2);
-  font-size: 1.1rem;
-}
-.hero__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-  margin-top: 30px;
-}
-.hero__chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  margin-top: 28px;
-}
-.hero__chips span {
-  padding: 8px 12px;
-  color: var(--c-text-2);
-  background: var(--c-bg-elevated);
-  border: 1px solid var(--c-border);
-  border-radius: var(--r-full);
-  font-size: var(--fs-sm);
-}
-.hero__visual {
-  position: relative;
-  min-height: 560px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-.planet {
-  position: relative;
-  width: min(420px, 72vw);
-  aspect-ratio: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: #fff;
-  background:
-    linear-gradient(135deg, var(--c-primary), #3b82f6),
-    repeating-linear-gradient(90deg, rgba(255,255,255,0.12) 0 1px, transparent 1px 34px);
-  border: 1px solid rgba(255,255,255,0.18);
-  border-radius: 50%;
-  box-shadow: 0 30px 90px rgba(20, 184, 166, 0.24);
-}
-.planet__grid {
-  position: absolute;
-  inset: 14%;
-  border: 1px solid rgba(255,255,255,0.18);
-  border-radius: 50%;
-}
-.planet span {
-  font-size: 1.6rem;
-  font-weight: 900;
-}
-.orbit {
-  position: absolute;
-  border: 1px solid var(--c-border);
-  border-radius: 50%;
-}
-.orbit--outer { width: 108%; aspect-ratio: 1; }
-.orbit--middle { width: 82%; aspect-ratio: 1; transform: rotate(28deg) scaleY(0.68); }
-.signal {
-  position: absolute;
-  padding: 9px 13px;
-  color: #fff;
-  background: var(--gradient-primary);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: var(--r-full);
-  font-size: var(--fs-xs);
-  font-weight: var(--fw-bold);
-  box-shadow: var(--shadow-float);
-}
-.signal--a { top: 14%; right: 12%; }
-.signal--b { left: 6%; top: 26%; }
-.signal--c { right: 3%; bottom: 26%; }
-.signal--d { left: 14%; bottom: 18%; }
-.section-heading {
-  margin-bottom: 22px;
-}
-.section-heading span {
-  color: var(--c-primary-hover);
-  font-weight: 800;
-  font-size: var(--fs-xs);
-  text-transform: uppercase;
-}
-.section-heading h2 {
-  margin: 6px 0 0;
-  font-size: clamp(1.65rem, 3vw, 2.4rem);
-  letter-spacing: 0;
-}
-.device-section,
-.nodes-section,
-.plans-section {
-  padding-top: 54px;
-}
-.device-grid,
-.home-plan-grid {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 16px;
-}
-.device-card,
-.home-plan,
-.country-card {
-  background: var(--gradient-panel);
-  border: 1px solid var(--c-border);
-  border-radius: var(--r-lg);
-  box-shadow: var(--shadow-card);
-}
-.device-card {
-  min-height: 170px;
-  padding: 22px;
-}
-.device-card svg {
-  color: var(--c-primary-hover);
-}
-.device-card h3,
-.home-plan h3 {
-  margin: 16px 0 8px;
-  color: var(--c-text-1);
-}
-.device-card p,
-.home-plan li {
-  color: var(--c-text-2);
-}
-.country-grid {
-  display: grid;
-  grid-template-columns: repeat(6, 1fr);
-  gap: 10px;
-}
-.country-card {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 14px;
-}
-.country-card strong {
-  color: var(--c-primary-hover);
-  font-size: var(--fs-xs);
-}
-.home-plan {
-  padding: 24px;
-}
-.home-plan__price {
-  display: flex;
-  align-items: baseline;
-  gap: 4px;
-  color: var(--c-primary-hover);
-}
-.home-plan__price strong {
-  font-size: 2.6rem;
-}
-.home-plan__price em {
-  color: var(--c-text-3);
-  font-style: normal;
-}
-.home-plan ul {
-  display: grid;
-  gap: 10px;
-  margin: 18px 0 24px;
-}
-.home-plan a {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  height: 42px;
-  color: #fff;
-  background: var(--gradient-primary);
-  border-radius: var(--r-sm);
-  font-weight: var(--fw-bold);
-}
-.home-menu-enter-active,
-.home-menu-leave-active { transition: all var(--t-fast); }
-.home-menu-enter-from,
-.home-menu-leave-to { opacity: 0; transform: translateY(-8px); }
-@media (max-width: 980px) {
-  .home-nav__links,
-  .home-nav__actions { display: none; }
-  .home-nav__menu { display: inline-flex; margin-left: auto; }
-  .hero { grid-template-columns: 1fr; min-height: auto; padding-top: 32px; }
-  .hero__visual { min-height: 380px; }
-  .device-grid,
-  .home-plan-grid { grid-template-columns: 1fr 1fr; }
-  .country-grid { grid-template-columns: 1fr 1fr; }
-}
-@media (max-width: 560px) {
-  .home-nav { padding: 0 16px; }
-  main { padding: 24px 16px 60px; }
-  .hero h1 { font-size: 2.55rem; }
-  .device-grid,
-  .home-plan-grid,
-  .country-grid { grid-template-columns: 1fr; }
-  .signal { display: none; }
-}
-</style>

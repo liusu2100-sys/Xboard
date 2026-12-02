@@ -1,8 +1,8 @@
 <template>
   <div class="page knowledge-page">
-    <div class="page-header mb-4">
+    <div class="page-header">
       <h2 class="page-title">{{ i18n.t('knowledge') }}</h2>
-      <p class="text-2 mt-2">{{ i18n.t('knowledgeDesc') }}</p>
+      <p class="page-desc">{{ i18n.t('knowledgeDesc') }}</p>
     </div>
 
     <!-- Active Article Modal/Override View -->
@@ -34,9 +34,9 @@
       </div>
 
       <div v-else class="knowledge-categories">
-        <div class="category-block mb-5" v-for="(articles, category) in knowledgeMap" :key="category">
-          <h3 class="category-title mb-3">
-            <Icon name="folder" :size="20" class="text-primary mr-2" />
+        <div class="category-block" v-for="(articles, category) in knowledgeMap" :key="category">
+          <h3 class="category-title">
+            <Icon name="folder" :size="18" class="text-primary" />
             {{ category || i18n.t('commonKnowledge') }}
           </h3>
           <div class="dash-grid">
@@ -121,23 +121,24 @@ onMounted(() => {
 </script>
 
 <style scoped>
-.page-title {
-  font-size: var(--fs-xl);
-  font-weight: var(--fw-bold);
-  color: var(--c-text-1);
+.knowledge-categories {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
 }
 
 .category-title {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: var(--fs-lg);
+  font-size: var(--fs-md);
   font-weight: var(--fw-bold);
   color: var(--c-text-1);
+  margin: 0 0 14px;
 }
 .dash-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
   gap: 16px;
 }
 
@@ -146,9 +147,10 @@ onMounted(() => {
   cursor: pointer;
   display: flex;
   flex-direction: column;
-  gap: 16px;
-  min-height: 120px;
-  transition: all var(--t-fast);
+  gap: 14px;
+  padding: 20px 22px;
+  min-height: 118px;
+  transition: transform var(--t-fast), border-color var(--t-fast), box-shadow var(--t-fast);
   border: 1px solid var(--c-border);
 }
 .article-card:hover {
@@ -160,8 +162,9 @@ onMounted(() => {
   font-size: var(--fs-base);
   font-weight: var(--fw-semibold);
   color: var(--c-text-1);
-  line-height: 1.4;
-  padding-right: 20px;
+  line-height: 1.45;
+  padding-right: 24px;
+  margin: 0;
 }
 .article-card__time {
   display: flex;
@@ -169,11 +172,13 @@ onMounted(() => {
   gap: 6px;
   font-size: var(--fs-xs);
   color: var(--c-text-3);
+  font-variant-numeric: tabular-nums;
+  margin: auto 0 0;
 }
 .article-card__arrow {
   position: absolute;
   top: 50%;
-  right: 16px;
+  right: 18px;
   transform: translateY(-50%) translateX(-4px);
   color: var(--c-border);
   opacity: 0;
@@ -186,27 +191,43 @@ onMounted(() => {
 }
 
 .article-view {
-  animation: fadeIn 0.3s ease;
+  animation: fadeIn 0.25s ease;
 }
 .article-title {
-  font-size: 24px;
+  font-size: var(--fs-xl);
   font-weight: var(--fw-bold);
   color: var(--c-text-1);
+  line-height: 1.35;
+  margin: 0;
 }
 .article-body {
   font-size: var(--fs-base);
   color: var(--c-text-2);
-  line-height: 1.7;
+  line-height: 1.75;
 }
 
 /* Base styles for knowledge markdown HTML */
 :deep(.article-body h1), :deep(.article-body h2), :deep(.article-body h3) {
   color: var(--c-text-1);
-  margin-top: 1.5em;
-  margin-bottom: 0.5em;
+  margin-top: 1.4em;
+  margin-bottom: 0.6em;
+  line-height: 1.35;
 }
 :deep(.article-body p) {
   margin-bottom: 1em;
+}
+:deep(.article-body ul) {
+  list-style: disc;
+  padding-left: 1.5em;
+  margin-bottom: 1em;
+}
+:deep(.article-body ol) {
+  list-style: decimal;
+  padding-left: 1.5em;
+  margin-bottom: 1em;
+}
+:deep(.article-body li) {
+  margin-bottom: 0.4em;
 }
 :deep(.article-body img) {
   max-width: 100%;
@@ -223,20 +244,23 @@ onMounted(() => {
 }
 :deep(.article-body code) {
   background: var(--c-bg-elevated);
-  padding: 0.2em 0.4em;
-  border-radius: var(--r-sm);
-  font-family: monospace;
-  font-size: 0.9em;
+  border: 1px solid var(--c-border);
+  padding: 0.15em 0.4em;
+  border-radius: 6px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.88em;
 }
 :deep(.article-body pre) {
   background: var(--c-bg-elevated);
-  padding: 1em;
+  border: 1px solid var(--c-border);
+  padding: 14px 16px;
   border-radius: var(--r-md);
   overflow-x: auto;
   margin: 1em 0;
 }
 :deep(.article-body pre code) {
   background: none;
+  border: none;
   padding: 0;
 }
 

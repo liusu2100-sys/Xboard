@@ -37,7 +37,7 @@
           <span v-if="loading" class="anim-spin" style="display:inline-block">⟳</span>
           <span v-else>重置密码</span>
         </button>
-        <div class="auth-links"><router-link to="/login" class="auth-link">返回登录</router-link></div>
+        <div class="auth-links"><router-link to="/login" class="auth-link">返回登录</router-link><router-link v-if="showHome" to="/home" class="auth-link">返回首页</router-link></div>
       </form>
     </div>
   </div>
@@ -47,8 +47,12 @@
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import Icon from '@/components/ui/Icon.vue'
+import { guestEntry } from '@/views/home/guestEntry.js'
 import { useAuthStore } from '@/stores/auth'
 import { useAppStore } from '@/stores/app'
+
+// 访客默认看宣传首页时，登录相关页面底部给一个返回首页的入口
+const showHome = guestEntry() === 'home'
 
 const router = useRouter()
 const auth = useAuthStore()

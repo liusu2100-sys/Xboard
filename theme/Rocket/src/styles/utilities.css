@@ -9,6 +9,9 @@
 .inline-flex { display: inline-flex; }
 .items-center { align-items: center; }
 .align-center { align-items: center; }
+.align-start { align-items: flex-start; }
+.relative { position: relative; }
+.z-10 { z-index: 10; }
 .justify-center { justify-content: center; }
 .justify-between { justify-content: space-between; }
 .flex-shrink-0 { flex-shrink: 0; }
@@ -50,12 +53,16 @@
 .mt-3 { margin-top: 12px; }
 .mt-4 { margin-top: 16px; }
 .mt-5 { margin-top: 20px; }
+.mt-6 { margin-top: 24px; }
+.mt-8 { margin-top: 32px; }
+.mt-auto { margin-top: auto; }
 .mb-0 { margin-bottom: 0; }
 .mb-1 { margin-bottom: 4px; }
 .mb-2 { margin-bottom: 8px; }
 .mb-3 { margin-bottom: 12px; }
 .mb-4 { margin-bottom: 16px; }
 .mb-5 { margin-bottom: 20px; }
+.mb-6 { margin-bottom: 24px; }
 .mr-1 { margin-right: 4px; }
 .mr-2 { margin-right: 8px; }
 .ml-2 { margin-left: 8px; }
@@ -97,6 +104,7 @@
 /* Text Decoration */
 .line-through { text-decoration: line-through; }
 .truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tabular-nums { font-variant-numeric: tabular-nums; }
 
 /* ===== Borders ===== */
 .border-bottom { border-bottom: 1px solid var(--c-border); }

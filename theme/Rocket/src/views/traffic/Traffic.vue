@@ -49,6 +49,12 @@
     </div>
     
     <div class="card p-0 overflow-hidden">
+      <div class="traffic-section-header">
+        <div>
+          <h3>流量明细</h3>
+          <span class="text-3 text-xs">按时间记录的流量结算日志</span>
+        </div>
+      </div>
       <div v-if="loading" class="p-4">
         <div class="skeleton" style="height: 40px; margin-bottom: 10px" v-for="i in 5" :key="i"></div>
       </div>
@@ -170,60 +176,22 @@ onMounted(() => {
 }
 .page-header {
   display: flex;
+  flex-direction: row;
   justify-content: space-between;
   align-items: center;
-}
-.page-title {
-  font-size: var(--fs-lg);
-  font-weight: var(--fw-bold);
-  color: var(--c-text-1);
+  gap: 12px;
 }
 .traffic-section-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  min-height: 64px;
-  padding: 14px 20px;
+  padding: 16px 24px;
   border-bottom: 1px solid var(--c-border);
 }
 .traffic-section-header h3 {
   margin: 0 0 2px;
   color: var(--c-text-1);
-  font-size: var(--fs-base);
-}
-.table-responsive {
-  overflow-x: auto;
-}
-.table {
-  width: 100%;
-  border-collapse: collapse;
-  text-align: left;
-}
-.table th {
-  padding: 16px 20px;
-  background: var(--c-bg-elevated);
-  font-weight: var(--fw-medium);
-  font-size: var(--fs-sm);
-  color: var(--c-text-3);
-  border-bottom: 1px solid var(--c-border);
-  white-space: nowrap;
-}
-.table td {
-  padding: 16px 20px;
-  font-size: var(--fs-sm);
-  color: var(--c-text-2);
-  border-bottom: 1px solid var(--c-border);
-}
-.table tbody tr:hover td {
-  background: var(--c-bg-hover);
-}
-.table tbody tr:last-child td {
-  border-bottom: none;
-}
-.fw-bold {
+  font-size: var(--fs-md);
   font-weight: var(--fw-bold);
 }
-.text-danger { color: var(--c-danger); }
-.text-success { color: var(--c-success); }
-.text-primary { color: var(--c-primary); }
 </style>

@@ -17,6 +17,8 @@ export const transfer = (data) => request.post('/user/transfer', data)
 export const getNotices = () => request.get('/user/notice/fetch')
 export const getConfig = () => request.get('/user/comm/config')
 export const getPlans = (params) => request.get('/user/plan/fetch', { params })
+// 首页用的公开套餐列表，不需要登录
+export const getGuestPlans = () => request.get('/guest/plan/fetch', { ignoreAuthError: true })
 export const getServers = () => request.get('/user/server/fetch')
 export const getOrders = () => request.get('/user/order/fetch')
 export const getOrderDetail = (tradeNo) => request.get('/user/order/detail', { params: { trade_no: tradeNo } })

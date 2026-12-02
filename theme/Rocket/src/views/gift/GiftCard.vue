@@ -231,19 +231,19 @@ onMounted(fetchHistory)
 .gift-page {
   display: flex;
   flex-direction: column;
-  gap: 24px;
+  gap: 20px;
 }
 .gift-hero {
   position: relative;
-  min-height: 172px;
+  min-height: 152px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 24px;
-  padding: 30px;
+  padding: 26px 28px;
   color: #fff;
   background: var(--gradient-primary);
-  border: 1px solid rgba(20,184,166,0.32);
+  border: 1px solid color-mix(in srgb, var(--c-primary) 35%, transparent);
   border-radius: var(--r-xl);
   box-shadow: var(--shadow-float);
   overflow: hidden;
@@ -260,15 +260,21 @@ onMounted(fetchHistory)
   z-index: 1;
 }
 .gift-hero span {
-  color: var(--c-primary-hover);
-  font-weight: 800;
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: var(--r-full);
+  background: rgba(255, 255, 255, 0.2);
+  color: #fff;
+  font-weight: 700;
   font-size: var(--fs-xs);
   text-transform: uppercase;
+  letter-spacing: 0.04em;
 }
 .gift-hero h2 {
-  margin: 8px 0;
-  font-size: clamp(1.8rem, 3vw, 2.5rem);
-  letter-spacing: 0;
+  margin: 10px 0 6px;
+  font-size: clamp(1.55rem, 2.6vw, 2.1rem);
+  letter-spacing: -0.015em;
+  line-height: 1.25;
 }
 .gift-hero p {
   max-width: 560px;
@@ -285,7 +291,7 @@ onMounted(fetchHistory)
 }
 .gift-card,
 .gift-preview {
-  padding: 22px;
+  padding: 24px;
 }
 .gift-input {
   height: 48px;
@@ -333,8 +339,8 @@ onMounted(fetchHistory)
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 12px;
-  background: rgba(255,255,255,0.035);
+  padding: 12px 14px;
+  background: var(--c-bg-elevated);
   border: 1px solid var(--c-border);
   border-radius: var(--r-sm);
 }
@@ -359,7 +365,7 @@ onMounted(fetchHistory)
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  padding: 20px;
+  padding: 18px 24px;
   border-bottom: 1px solid var(--c-border);
 }
 .gift-history-head h3 {

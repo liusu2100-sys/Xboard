@@ -1,0 +1,1 @@
+function n(t){return t&&typeof t=="object"&&"data"in t&&Object.keys(t).length<=3?t.data:t}function i(t){const r=n(t);return Array.isArray(r)?r:Array.isArray(r==null?void 0:r.data)?r.data:Array.isArray(r==null?void 0:r.items)?r.items:[]}function s(t,r={}){const e=n(t);return e&&typeof e=="object"&&!Array.isArray(e)?e:r}export{i as l,s as o,n as u};

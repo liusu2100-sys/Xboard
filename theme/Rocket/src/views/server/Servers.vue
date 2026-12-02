@@ -1,7 +1,9 @@
 <template>
   <div class="page servers-page">
-    <h2 class="page-title">节点列表</h2>
-    <p class="text-2 mb-4">为您提供全球高速稳定的节点选择，实时监控状态确保连接质量。</p>
+    <div class="page-header">
+      <h2 class="page-title">节点列表</h2>
+      <p class="page-desc">为您提供全球高速稳定的节点选择，实时监控状态确保连接质量。</p>
+    </div>
     
     <div v-if="loading" class="dash-grid">
       <div v-for="i in 4" :key="i" class="card skeleton" style="height: 120px"></div>
@@ -146,20 +148,22 @@ onMounted(() => {
 .servers-page {
   display: flex;
   flex-direction: column;
-  gap: 24px;
+  gap: 20px;
 }
 
-.server-group {
-  margin-bottom: 32px;
+.server-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
 }
 .server-group__title {
   display: flex;
   align-items: center;
   gap: 10px;
-  font-size: var(--fs-lg);
+  font-size: var(--fs-md);
   font-weight: var(--fw-bold);
   color: var(--c-text-1);
-  margin-bottom: 16px;
+  margin: 0 0 14px;
 }
 .server-group__dot {
   width: 8px;
@@ -176,15 +180,15 @@ onMounted(() => {
 }
 
 .server-card {
-  background: var(--c-bg-card);
+  background: var(--gradient-panel);
   border: 1px solid var(--c-border);
-  border-radius: var(--r-md);
-  padding: 16px;
-  transition: all var(--t-fast);
-  box-shadow: var(--shadow-sm);
+  border-radius: var(--r-lg);
+  padding: 18px 20px;
+  transition: transform var(--t-fast), border-color var(--t-fast), box-shadow var(--t-fast);
+  box-shadow: var(--shadow-card);
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 14px;
 }
 .server-card:hover {
   border-color: var(--c-primary);
@@ -196,6 +200,13 @@ onMounted(() => {
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
+  gap: 10px;
+}
+.server-card__body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  flex: 1;
 }
 
 .server-card__status {

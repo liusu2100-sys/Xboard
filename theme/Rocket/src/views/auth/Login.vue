@@ -39,6 +39,7 @@
         <div class="auth-links">
           <router-link to="/forget" class="auth-link">忘记密码?</router-link>
           <router-link to="/register" class="auth-link">注册新账号</router-link>
+          <router-link v-if="showHome" to="/home" class="auth-link">返回首页</router-link>
         </div>
       </form>
     </div>
@@ -49,8 +50,12 @@
 import { ref, computed, onMounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import Icon from '@/components/ui/Icon.vue'
+import { guestEntry } from '@/views/home/guestEntry.js'
 import { useAuthStore } from '@/stores/auth'
 import { useAppStore } from '@/stores/app'
+
+// 访客默认看宣传首页时，登录相关页面底部给一个返回首页的入口
+const showHome = guestEntry() === 'home'
 
 const router = useRouter()
 const route = useRoute()

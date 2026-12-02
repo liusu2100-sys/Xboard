@@ -1,239 +1,465 @@
 <template>
   <div class="page profile-page">
-    
-    <div class="profile-grid">
-      <!-- 左侧列 -->
-      <div class="flex-col gap-4">
-        
-        <!-- 1. 我的钱包 -->
-        <div class="card p-0 anim-fade-up wallet-card">
-          <div class="wallet-bg"></div>
-          <div class="p-6 relative z-10">
-            <div class="flex justify-between">
-              <div>
-                <h3 class="text-1 font-bold mb-1" style="font-size: 1.1rem;">我的钱包</h3>
-                <div class="wallet-balance">
-                  <span class="currency">¥</span>
-                  <span class="amount">{{ ((user.info?.balance || 0) / 100 + (stat[4] || 0) / 100).toFixed(2) }}</span>
-                </div>
-                <p class="text-xs text-3 mt-1">包含可用钱包余额和佣金钱包余额</p>
-              </div>
-              <div class="wallet-stats">
-                <div class="stat-item">
-                  <div class="stat-label">账户余额</div>
-                  <div class="stat-val">{{ ((user.info?.balance || 0) / 100).toFixed(2) }}</div>
-                </div>
-                <div class="stat-item">
-                  <div class="stat-label">佣金余额</div>
-                  <div class="stat-val">{{ ((stat[4] || 0) / 100).toFixed(2) }}</div>
-                </div>
-              </div>
-            </div>
-            <div class="wallet-actions mt-6">
-              <button class="btn btn--primary" @click="showRechargeModal = true">充值</button>
-              <button class="btn btn--outline" @click="openTransferModal">划转</button>
-              <button class="btn btn--outline" @click="openWithdrawModal" :disabled="withdrawClosed">提现</button>
-            </div>
-          </div>
-        </div>
-
-        <!-- 2. 重置密码 -->
-        <div class="card p-0 anim-fade-up" style="animation-delay: 0.1s">
-          <div class="p-6 flex-col items-center">
-            <h3 class="text-1 font-bold w-full text-left mb-4" style="font-size: 1.25rem; font-weight: 800;">重置密码</h3>
-            
-            <div class="avatar-wrap">
-              <span class="avatar-text">{{ avatarInitial }}</span>
-            </div>
-            <div class="text-1 font-bold mt-3" style="font-size: 1.25rem;">{{ displayName }}</div>
-            <div class="text-3 text-sm mt-1 mb-6">{{ user.info?.email }}</div>
-
-            <!-- Tabs -->
-            <div class="pwd-tabs">
-              <button class="pwd-tab" :class="{ active: pwdTab === 'old' }" @click="pwdTab = 'old'">修改密码 (旧密码验证)</button>
-              <button class="pwd-tab" :class="{ active: pwdTab === 'email' }" @click="pwdTab = 'email'">修改密码 (邮箱验证)</button>
-            </div>
-
-            <!-- Form -->
-            <form @submit.prevent="handlePasswordChange" class="w-full mt-4 pwd-form">
-              <template v-if="pwdTab === 'old'">
-                <div class="row-input">
-                  <label><span class="required-star">*</span> 输入原密码:</label>
-                  <div class="input-with-icon">
-                    <input :type="showOldPwd ? 'text' : 'password'" v-model="pwdForm.old_password" class="form-input minimal-input" placeholder="请输入您的原有登录密码" required>
-                    <Icon :name="showOldPwd ? 'eye' : 'eye-off'" :size="16" class="text-3 eye-icon" @click="showOldPwd = !showOldPwd" />
-                  </div>
-                </div>
-                <div class="row-input">
-                  <label><span class="required-star">*</span> 输入新密码:</label>
-                  <div class="input-with-icon">
-                    <input :type="showNewPwd ? 'text' : 'password'" v-model="pwdForm.new_password" class="form-input minimal-input" placeholder="请输入你的新登录密码" required>
-                    <Icon :name="showNewPwd ? 'eye' : 'eye-off'" :size="16" class="text-3 eye-icon" @click="showNewPwd = !showNewPwd" />
-                  </div>
-                </div>
-                <div class="row-input">
-                  <label><span class="required-star">*</span> 确认新密码:</label>
-                  <div class="input-with-icon">
-                    <input :type="showConfirmPwd ? 'text' : 'password'" v-model="pwdForm.confirm_password" class="form-input minimal-input" placeholder="请再次输入新登录密码" required>
-                    <Icon :name="showConfirmPwd ? 'eye' : 'eye-off'" :size="16" class="text-3 eye-icon" @click="showConfirmPwd = !showConfirmPwd" />
-                  </div>
-                </div>
-              </template>
-              <template v-else>
-                <!-- Email verification form mockup -->
-                <p class="text-3 text-sm mb-4 text-center">系统将向您的邮箱发送验证码</p>
-                <div class="row-input">
-                  <label><span class="required-star">*</span> 邮箱验证码:</label>
-                  <div class="input-with-icon">
-                    <input type="text" v-model="pwdForm.email_code" class="form-input minimal-input" placeholder="请输入验证码" required>
-                    <button type="button" class="btn btn--secondary btn--xs" style="margin-left:8px; position:absolute; right: 4px; top: 4px; bottom: 4px;">发送</button>
-                  </div>
-                </div>
-                <div class="row-input">
-                  <label><span class="required-star">*</span> 输入新密码:</label>
-                  <div class="input-with-icon">
-                    <input :type="showNewPwd ? 'text' : 'password'" v-model="pwdForm.new_password" class="form-input minimal-input" placeholder="请输入你的新登录密码" required>
-                    <Icon :name="showNewPwd ? 'eye' : 'eye-off'" :size="16" class="text-3 eye-icon" @click="showNewPwd = !showNewPwd" />
-                  </div>
-                </div>
-              </template>
-              
-              <button type="submit" class="btn btn--primary w-full mt-6" :disabled="pwdLoading">
-                <span v-if="pwdLoading" class="anim-spin mr-1">⟳</span> 重置密码
-              </button>
-            </form>
-          </div>
-        </div>
-
+    <!-- Page Header -->
+    <div class="profile-header anim-fade-up">
+      <div class="page-header">
+        <h1 class="page-title">账号设置</h1>
+        <p class="page-desc">管理钱包余额、订阅导入、登录密码与设备会话</p>
       </div>
-
-      <!-- 右侧列 -->
-      <div class="flex-col gap-4">
-        
-        <!-- 3. 我的订阅 -->
-        <div class="card p-0 anim-fade-up sub-card">
-          <div class="sub-bg"></div>
-          <div class="p-6 relative z-10 flex-col justify-between" style="height: 100%">
-            <div>
-              <h3 class="text-1 font-bold mb-2" style="font-size: 1.1rem;">我的订阅</h3>
-              <div class="sub-title">{{ planName }}</div>
-            </div>
-            
-            <div class="sub-details mt-8">
-              <div class="detail-row">流量重置时间: <span class="text-1">{{ isLifetime ? '无需重置' : '无需重置' }}</span></div>
-              <div class="detail-row mt-2">到期时间: <span class="text-1">{{ expireDate }}</span></div>
-            </div>
-          </div>
+      <div class="account-chip">
+        <div class="account-chip__avatar">{{ avatarInitial }}</div>
+        <div class="account-chip__info">
+          <div class="account-chip__name">{{ displayName }}</div>
+          <div class="account-chip__email">{{ user.info?.email || '加载中...' }}</div>
         </div>
-
-        <!-- 4. 订阅中心 -->
-        <div class="card p-0 anim-fade-up" style="animation-delay: 0.15s">
-          <div class="p-6">
-            <div class="flex justify-between items-center mb-6">
-              <h3 class="text-1 font-bold" style="font-size: 1.1rem;">订阅中心</h3>
-              <router-link v-if="planName === 'Free 无订阅' || !user.subscription" to="/shop" class="btn btn--danger btn--xs" style="border-radius:12px; padding: 4px 12px">重新订阅</router-link>
-            </div>
-            
-            <div class="flex align-start gap-6">
-              <div class="flex-1">
-                <div class="text-xs text-3 mb-2">订阅链接</div>
-                <div class="subscribe-link-box">
-                  <input type="text" readonly :value="subUrl" class="sub-input" />
-                  <button class="copy-btn" @click="copySubLink" title="复制订阅链接">
-                    <Icon name="copy" :size="16" />
-                  </button>
-                </div>
-                
-                <div class="text-xs text-3 mt-8 mb-4">快速导入到第三方客户端</div>
-                <div class="quick-import-icons">
-                  <button class="import-icon" title="Clash" @click="quickImport('clash')"><Icon name="shield" :size="22" /></button>
-                  <button class="import-icon" title="Shadowrocket" @click="quickImport('shadowrocket')"><Icon name="zap" :size="22" /></button>
-                  <button class="import-icon" title="SingBox" @click="quickImport('singbox')"><Icon name="database" :size="22" /></button>
-                  <button class="import-icon" title="Surfboard" @click="quickImport('surfboard')"><Icon name="globe" :size="22" /></button>
-                  <button class="import-icon" title="Surge" @click="quickImport('surge')"><Icon name="activity" :size="22" /></button>
-                  <button class="import-icon" title="Quantumult" @click="quickImport('quantumult')"><Icon name="grid" :size="22" /></button>
-                </div>
-              </div>
-              
-              <div class="qr-code-section text-center">
-                <div class="qr-wrapper">
-                  <img v-if="qrUrl" :src="qrUrl" alt="QR Code" />
-                  <div v-else class="qr-placeholder">加载中...</div>
-                </div>
-                <p class="text-xs text-3 mt-2" style="max-width: 150px">扫描二维码导入订阅到 Shadowrocket / Clash 等客户端</p>
-              </div>
-            </div>
-          </div>
-        </div>
-
       </div>
     </div>
 
-    <!-- 其余设置项 -->
-    <div class="profile-grid mt-4">
-      <div class="flex-col gap-4">
+    <!-- Row 1: Wallet & Subscription Summary (Equal Height) -->
+    <div class="profile-grid profile-grid--equal">
+      <!-- 1. 我的钱包 -->
+      <div class="card p-0 anim-fade-up wallet-card summary-card">
+        <div class="wallet-bg"></div>
+        <div class="summary-card__body relative z-10">
+          <div class="summary-card__top">
+            <div class="summary-card__title-wrap">
+              <span class="summary-card__icon summary-card__icon--wallet">
+                <Icon name="wallet" :size="18" />
+              </span>
+              <div>
+                <h3 class="summary-card__title">我的钱包</h3>
+                <p class="summary-card__sub">可用账户余额与推广佣金汇总</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="wallet-main">
+            <div class="wallet-balance">
+              <span class="currency">¥</span>
+              <span class="amount">{{ totalBalanceText }}</span>
+            </div>
+            <div class="wallet-stats">
+              <div class="wallet-stat-pill">
+                <div class="stat-label">账户余额</div>
+                <div class="stat-val">¥{{ accountBalanceText }}</div>
+              </div>
+              <div class="wallet-stat-pill">
+                <div class="stat-label">佣金余额</div>
+                <div class="stat-val">¥{{ commissionBalanceText }}</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="wallet-actions">
+            <button type="button" class="btn btn--primary" @click="showRechargeModal = true">充值</button>
+            <button type="button" class="btn btn--outline" @click="openTransferModal">佣金划转</button>
+            <button type="button" class="btn btn--outline" @click="openWithdrawModal" :disabled="withdrawClosed">提现</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 2. 我的订阅 -->
+      <div class="card p-0 anim-fade-up sub-card summary-card" style="animation-delay: 0.06s">
+        <div class="sub-bg"></div>
+        <div class="summary-card__body relative z-10">
+          <div class="summary-card__top">
+            <div class="summary-card__title-wrap">
+              <span class="summary-card__icon summary-card__icon--sub">
+                <Icon name="zap" :size="18" />
+              </span>
+              <div>
+                <div class="flex items-center gap-2">
+                  <h3 class="summary-card__title">我的订阅</h3>
+                  <span class="badge" :class="subscriptionBadgeClass">{{ subscriptionStatusText }}</span>
+                </div>
+                <p class="summary-card__sub">当前套餐流量与到期状态</p>
+              </div>
+            </div>
+            <router-link to="/shop" class="btn btn--sm" :class="hasSubscription ? 'btn--outline' : 'btn--primary'">
+              {{ hasSubscription ? '续费 / 更换' : '立即订阅' }}
+            </router-link>
+          </div>
+
+          <div class="sub-overview">
+            <div class="sub-title">{{ planName }}</div>
+            <div class="traffic-meter" v-if="trafficMetrics.total > 0">
+              <div class="traffic-meter__labels">
+                <span>
+                  剩余可用
+                  <strong class="text-1">{{ trafficMetrics.level === 'exhausted' ? '已耗尽' : trafficMetrics.remainingText }}</strong>
+                  <span class="traffic-pct-tag" :class="`is-${trafficMetrics.level}`">
+                    {{ trafficMetrics.overused ? '已超额' : `${trafficMetrics.remainingPercent}%` }}
+                  </span>
+                </span>
+                <span class="text-3">已用 {{ trafficMetrics.usedText }} / {{ trafficMetrics.totalText }}</span>
+              </div>
+              <div class="traffic-bar">
+                <div
+                  class="traffic-bar__fill"
+                  :class="trafficBarClass"
+                  :style="{ width: `${trafficMetrics.remainingPercent}%` }"
+                ></div>
+              </div>
+            </div>
+            <p v-else class="text-xs text-3 m-0">当前尚未激活订阅套餐，购买套餐后即可获取全平台节点配置。</p>
+          </div>
+
+          <div class="sub-meta-grid">
+            <div class="sub-meta-item">
+              <span class="sub-meta-item__label">流量重置时间</span>
+              <span class="sub-meta-item__value">{{ resetInfo.primary }}</span>
+              <span class="sub-meta-item__sub">{{ resetInfo.secondary }}</span>
+            </div>
+            <div class="sub-meta-item">
+              <span class="sub-meta-item__label">套餐到期时间</span>
+              <span class="sub-meta-item__value">{{ expireInfo.primary }}</span>
+              <span class="sub-meta-item__sub">{{ expireInfo.secondary }}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Row 2: Full-width Subscription Center -->
+    <div class="card p-0 anim-fade-up sub-center-card" style="animation-delay: 0.1s">
+      <div class="card__header border-bottom sub-center-header">
+        <div class="sub-center-header__left">
+          <Icon name="link" :size="20" class="text-primary" />
+          <h3 class="card__title">订阅中心</h3>
+          <span class="badge badge--primary">一键导入 · 扫码订阅</span>
+        </div>
+        <div class="sub-center-header__actions">
+          <router-link to="/knowledge" class="btn btn--outline btn--sm">
+            <Icon name="book" :size="14" />
+            <span>使用教程</span>
+          </router-link>
+          <button
+            type="button"
+            class="btn btn--outline btn--sm"
+            :disabled="resetting || !subUrl"
+            @click="confirmResetSubscription"
+          >
+            <Icon name="refresh" :size="14" :class="{ 'anim-spin': resetting }" />
+            <span>{{ resetting ? '重置中...' : '重置订阅' }}</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="sub-center-layout">
+        <!-- Left Main Column: Link Bar + Client Import Grid -->
+        <div class="sub-center-main">
+          <!-- Subscribe Link Bar -->
+          <div class="sub-link-section">
+            <div class="section-row-head">
+              <span class="section-label">通用订阅链接</span>
+              <span class="text-xs text-3">请妥善保管，切勿公开泄露</span>
+            </div>
+            <div class="subscribe-link-box">
+              <input
+                type="text"
+                readonly
+                :value="subUrl || '暂无可用订阅链接'"
+                class="sub-input"
+                aria-label="通用订阅链接"
+                @focus="selectInputText"
+              />
+              <button
+                type="button"
+                class="copy-btn"
+                :class="{ 'copy-btn--copied': subCopied }"
+                :disabled="!subUrl"
+                @click="copySubLink"
+              >
+                <Icon :name="subCopied ? 'check' : 'copy'" :size="15" />
+                <span>{{ subCopied ? '已复制' : '复制链接' }}</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Quick Import to Third-Party Clients -->
+          <div class="import-section">
+            <div class="import-header">
+              <div class="import-header__title">
+                <span class="section-label">快速导入到第三方客户端</span>
+                <span v-if="detectedOsName" class="detected-os-pill">当前系统：{{ detectedOsName }}</span>
+              </div>
+              <div class="os-tabs" role="tablist" aria-label="选择客户端平台">
+                <button
+                  v-for="tab in osTabs"
+                  :key="tab.id"
+                  type="button"
+                  role="tab"
+                  :aria-selected="activeOs === tab.id"
+                  class="os-tab-btn"
+                  :class="{ 'os-tab-btn--active': activeOs === tab.id }"
+                  @click="activeOs = tab.id"
+                >
+                  <ClientIcon :name="tab.id" :size="14" />
+                  <span>{{ tab.name }}</span>
+                  <span v-if="detectedOs === tab.id" class="os-tab-dot" title="当前设备平台"></span>
+                </button>
+              </div>
+            </div>
+
+            <div class="import-client-grid">
+              <div
+                v-for="client in visibleClients"
+                :key="client.id"
+                class="import-client-card"
+                :class="{ 'import-client-card--disabled': !subUrl }"
+                role="button"
+                tabindex="0"
+                :aria-disabled="!subUrl"
+                @click="handleQuickImport(client)"
+                @keydown.enter.prevent="handleQuickImport(client)"
+                @keydown.space.prevent="handleQuickImport(client)"
+              >
+                <div class="import-client-card__icon">
+                  <ClientIcon :name="client.id" :size="22" />
+                </div>
+                <div class="import-client-card__info">
+                  <div class="import-client-card__name">{{ client.name }}</div>
+                  <div class="import-client-card__meta">{{ client.subtitle }}</div>
+                </div>
+                <button
+                  type="button"
+                  class="import-client-card__copy"
+                  :title="`复制 ${client.name} 专属订阅链接`"
+                  :aria-label="`复制 ${client.name} 专属订阅链接`"
+                  :disabled="!subUrl"
+                  @click.stop="copyClientSubLink(client)"
+                >
+                  <Icon :name="copiedClientId === client.id ? 'check' : 'copy'" :size="14" />
+                </button>
+              </div>
+            </div>
+
+            <div class="import-tip">
+              <Icon name="info" :size="15" class="import-tip__icon" />
+              <span>点击客户端卡片即可自动唤起应用导入订阅；若设备尚未安装对应客户端，可点击卡片右侧图标复制该客户端专属链接手动添加。</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Side Panel: QR Code -->
+        <div class="sub-center-qr">
+          <div class="qr-panel">
+            <div class="qr-panel__top">
+              <span class="qr-panel__title">扫码导入</span>
+              <div class="qr-select-wrap">
+                <select
+                  v-model="selectedQrKey"
+                  class="qr-select"
+                  aria-label="选择二维码对应的客户端"
+                  @change="loadQrCode"
+                >
+                  <option v-for="option in qrTargetOptions" :key="option.key" :value="option.key">
+                    {{ option.label }}
+                  </option>
+                </select>
+                <Icon name="chevron-down" :size="14" class="qr-select-arrow" />
+              </div>
+            </div>
+
+            <button
+              type="button"
+              class="qr-frame"
+              :disabled="!qrUrl"
+              title="点击放大二维码"
+              @click="openQrModal"
+            >
+              <div v-if="qrLoading" class="qr-placeholder">生成中...</div>
+              <img v-else-if="qrUrl" :src="qrUrl" :alt="`${activeQrOption.label} 订阅二维码`" />
+              <div v-else class="qr-placeholder">{{ subUrl ? '二维码加载失败' : '暂无订阅' }}</div>
+            </button>
+
+            <p class="qr-caption">使用 <strong>{{ activeQrOption.label }}</strong> 扫描二维码导入</p>
+
+            <div class="qr-actions">
+              <button type="button" class="btn btn--outline btn--xs flex-1" :disabled="!qrUrl" @click="openQrModal">
+                <Icon name="qr" :size="13" />
+                <span>放大</span>
+              </button>
+              <button type="button" class="btn btn--outline btn--xs flex-1" :disabled="!subUrl" @click="copyCurrentQrLink">
+                <Icon :name="qrCopied ? 'check' : 'copy'" :size="13" />
+                <span>{{ qrCopied ? '已复制' : '复制链接' }}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Row 3: Password Security & Notification / Telegram Settings -->
+    <div class="profile-grid">
+      <!-- 修改登录密码 -->
+      <div class="card p-0 anim-fade-up pwd-card" style="animation-delay: 0.14s">
+        <div class="card__header border-bottom">
+          <Icon name="lock" :size="20" class="text-primary" />
+          <h3 class="card__title">修改登录密码</h3>
+        </div>
+        <div class="card-body-pad">
+          <div class="pwd-hint">
+            <Icon name="shield" :size="16" class="text-primary" />
+            <span>请使用不少于 8 位的强密码，定期更新有助于保障账号安全。</span>
+          </div>
+
+          <form @submit.prevent="handlePasswordChange" class="pwd-form">
+            <div class="form-group">
+              <label class="form-label" for="pwd-old">原登录密码</label>
+              <div class="input-with-icon">
+                <input
+                  id="pwd-old"
+                  :type="showOldPwd ? 'text' : 'password'"
+                  v-model="pwdForm.old_password"
+                  class="form-input pwd-input"
+                  placeholder="请输入当前登录密码"
+                  autocomplete="current-password"
+                  required
+                />
+                <button
+                  type="button"
+                  class="eye-btn"
+                  :aria-label="showOldPwd ? '隐藏原密码' : '显示原密码'"
+                  @click="showOldPwd = !showOldPwd"
+                >
+                  <Icon :name="showOldPwd ? 'eye' : 'eye-off'" :size="16" />
+                </button>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="pwd-new">新登录密码</label>
+              <div class="input-with-icon">
+                <input
+                  id="pwd-new"
+                  :type="showNewPwd ? 'text' : 'password'"
+                  v-model="pwdForm.new_password"
+                  class="form-input pwd-input"
+                  placeholder="请输入至少 8 位新密码"
+                  autocomplete="new-password"
+                  minlength="8"
+                  required
+                />
+                <button
+                  type="button"
+                  class="eye-btn"
+                  :aria-label="showNewPwd ? '隐藏新密码' : '显示新密码'"
+                  @click="showNewPwd = !showNewPwd"
+                >
+                  <Icon :name="showNewPwd ? 'eye' : 'eye-off'" :size="16" />
+                </button>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="pwd-confirm">确认新密码</label>
+              <div class="input-with-icon">
+                <input
+                  id="pwd-confirm"
+                  :type="showConfirmPwd ? 'text' : 'password'"
+                  v-model="pwdForm.confirm_password"
+                  class="form-input pwd-input"
+                  placeholder="请再次输入新密码"
+                  autocomplete="new-password"
+                  minlength="8"
+                  required
+                />
+                <button
+                  type="button"
+                  class="eye-btn"
+                  :aria-label="showConfirmPwd ? '隐藏确认密码' : '显示确认密码'"
+                  @click="showConfirmPwd = !showConfirmPwd"
+                >
+                  <Icon :name="showConfirmPwd ? 'eye' : 'eye-off'" :size="16" />
+                </button>
+              </div>
+            </div>
+
+            <button type="submit" class="btn btn--primary w-full pwd-submit" :disabled="pwdLoading">
+              <span v-if="pwdLoading" class="anim-spin">⟳</span>
+              <span>{{ pwdLoading ? '保存中...' : '确认修改密码' }}</span>
+            </button>
+          </form>
+        </div>
+      </div>
+
+      <!-- 右侧：通知提醒 + Telegram 绑定 -->
+      <div class="settings-side-stack">
         <!-- 通知提醒 -->
-        <div class="card p-0 anim-fade-up" style="animation-delay: 0.3s">
-          <div class="card__header p-4 border-bottom">
+        <div class="card p-0 anim-fade-up" style="animation-delay: 0.18s">
+          <div class="card__header border-bottom">
             <Icon name="bell" :size="20" class="text-primary" />
             <h3 class="card__title">通知提醒</h3>
           </div>
-          <div class="p-6 flex-col gap-4">
-            <div class="flex justify-between align-center">
-              <div>
-                <div class="text-sm font-bold text-1">服务到期提醒</div>
-                <div class="text-xs text-3 pt-1">套餐到期前将通过邮件或 TG 给您发送提醒</div>
+          <div class="card-body-pad notif-list">
+            <div class="notif-item">
+              <div class="notif-item__text">
+                <div class="notif-item__title">服务到期提醒</div>
+                <div class="notif-item__desc">套餐到期前将通过邮件或 Telegram 向您发送提醒</div>
               </div>
               <label class="switch">
-                <input type="checkbox" v-model="notifForm.remind_expire" @change="updateUserSettings">
+                <input type="checkbox" v-model="notifForm.remind_expire" @change="updateUserSettings" />
                 <span class="slider round"></span>
               </label>
             </div>
-            <div class="flex justify-between align-center">
-              <div>
-                <div class="text-sm font-bold text-1">流量耗尽提醒</div>
-                <div class="text-xs text-3 pt-1">当可用流量不足时触发告警</div>
+            <div class="notif-item">
+              <div class="notif-item__text">
+                <div class="notif-item__title">流量耗尽提醒</div>
+                <div class="notif-item__desc">当剩余可用流量不足时自动触发提醒告警</div>
               </div>
               <label class="switch">
-                <input type="checkbox" v-model="notifForm.remind_traffic" @change="updateUserSettings">
+                <input type="checkbox" v-model="notifForm.remind_traffic" @change="updateUserSettings" />
                 <span class="slider round"></span>
               </label>
             </div>
           </div>
         </div>
-      </div>
-      <div class="flex-col gap-4">
-         <!-- Telegram 绑定 -->
-        <div class="card p-0 anim-fade-up" style="animation-delay: 0.15s">
-          <div class="card__header p-4 border-bottom">
+
+        <!-- Telegram 绑定 -->
+        <div class="card p-0 anim-fade-up tg-card" style="animation-delay: 0.22s">
+          <div class="card__header border-bottom">
             <Icon name="send" :size="20" class="text-info" />
             <h3 class="card__title">Telegram 绑定</h3>
+            <span v-if="user.info?.telegram_id" class="badge badge--success">已绑定</span>
+            <span v-else class="badge badge--secondary">未绑定</span>
           </div>
-          <div class="p-6">
-            <div v-if="user.info?.telegram_id" class="text-success flex align-center gap-2">
-              <Icon name="check-circle" :size="18" /> 您已绑定 Telegram (ID: {{ user.info.telegram_id }})
+          <div class="card-body-pad tg-card__body">
+            <div v-if="user.info?.telegram_id" class="tg-bound-box">
+              <Icon name="check-circle" :size="20" class="text-success" />
+              <div>
+                <div class="text-sm font-bold text-1">已成功绑定 Telegram 账号</div>
+                <div class="text-xs text-3 mt-1">Telegram ID: {{ user.info.telegram_id }}</div>
+              </div>
             </div>
-            <div v-else>
-              <p class="text-xs text-3 mb-4">绑定 Telegram 群组助手后，您可以在 TG 接收到期提醒、快速回复工单，甚至快捷登录。</p>
-              <button class="btn btn--secondary w-full" @click="handleBindTelegram" :disabled="bindingTg">
-                {{ bindingTg ? '获取绑定链接中...' : '前往绑定 Telegram' }}
+            <template v-else>
+              <p class="tg-desc">绑定 Telegram 机器人后，可在 TG 接收到期与流量提醒、快捷查询订阅状态并同步工单回复。</p>
+              <button type="button" class="btn btn--outline w-full" @click="handleBindTelegram" :disabled="bindingTg">
+                <Icon name="send" :size="15" />
+                <span>{{ bindingTg ? '获取绑定链接中...' : '前往绑定 Telegram' }}</span>
               </button>
-            </div>
+            </template>
           </div>
         </div>
       </div>
     </div>
 
-    <!-- Subscription Devices -->
-    <div class="card p-0 mt-4 anim-fade-up" style="animation-delay: 0.35s">
-      <div class="card__header p-4 border-bottom">
+    <!-- Row 4: Subscription Devices -->
+    <div class="card p-0 anim-fade-up" style="animation-delay: 0.26s">
+      <div class="card__header border-bottom">
         <Icon name="activity" :size="20" class="text-primary" />
-        <h3 class="card__title">订阅设备</h3>
-        <button class="btn btn--secondary btn--sm" @click="fetchSubscriptionDevices" :disabled="devicesLoading">刷新</button>
+        <h3 class="card__title">
+          订阅设备
+          <span class="header-count">{{ subscriptionDevices.length }}</span>
+        </h3>
+        <button type="button" class="btn btn--outline btn--sm" @click="fetchSubscriptionDevices" :disabled="devicesLoading">
+          <Icon name="refresh" :size="14" :class="{ 'anim-spin': devicesLoading }" />
+          <span>刷新</span>
+        </button>
       </div>
-      <div class="p-4">
-        <div v-if="devicesLoading" class="text-center text-3 py-4">正在加载订阅设备...</div>
-        <div v-else-if="subscriptionDevices.length === 0" class="text-center text-3 py-4">暂无订阅设备，客户端首次更新订阅后会显示在这里</div>
+      <div class="table-card-body">
+        <div v-if="devicesLoading" class="table-empty">正在加载订阅设备...</div>
+        <div v-else-if="subscriptionDevices.length === 0" class="table-empty">暂无订阅设备，客户端首次更新订阅后会显示在这里</div>
         <div v-else class="table-responsive">
           <table class="table device-table">
             <thead>
@@ -257,7 +483,7 @@
                   <div class="session-agent">{{ deviceClientLabel(device) }}</div>
                 </td>
                 <td>
-                  <div class="session-ip">{{ device.ip || '未记录' }}</div>
+                  <div class="session-ip" :class="{ 'session-ip--empty': !device.ip }">{{ device.ip || '未记录' }}</div>
                   <div class="session-agent">{{ device.region || '地区未知' }}</div>
                 </td>
                 <td>
@@ -278,9 +504,10 @@
                 <td align="right">
                   <button
                     v-if="device.is_online && !device.blocked_until"
-                    class="btn btn--secondary btn--xs text-danger"
+                    type="button"
+                    class="btn btn--outline btn--xs text-danger"
                     :disabled="offliningDeviceId === device.id"
-                    @click="handleOfflineDevice(device)"
+                    @click="confirmOfflineDevice(device)"
                   >{{ offliningDeviceId === device.id ? '下线中...' : '设备下线' }}</button>
                   <span v-else class="text-xs text-3">-</span>
                 </td>
@@ -291,191 +518,454 @@
       </div>
     </div>
 
-    <!-- Active Sessions (Full Width) -->
-    <div class="card p-0 mt-4 anim-fade-up" style="animation-delay: 0.4s">
-       <div class="card__header p-4 border-bottom">
+    <!-- Row 5: Active Sessions -->
+    <div class="card p-0 anim-fade-up sessions-card" style="animation-delay: 0.3s">
+      <div class="card__header border-bottom sessions-header">
+        <div class="sessions-header__left">
           <Icon name="monitor" :size="20" class="text-primary" />
-          <h3 class="card__title">账号登录会话</h3>
-          <button class="btn btn--secondary btn--sm" @click="fetchSessions" :disabled="sessionsLoading">刷新</button>
-       </div>
-       <div class="p-4">
-         <div v-if="sessionsLoading" class="text-center text-3 py-4">正在加载设备列表...</div>
-         <div v-else-if="sessions.length === 0" class="text-center text-3 py-4">暂无活动会话</div>
-         <div v-else class="table-responsive">
-           <table class="table">
-             <thead>
-               <tr>
-                 <th>设备</th>
-                 <th>IP 地址</th>
-                 <th>客户端</th>
-                 <th>登录时间</th>
-                 <th>最后活动时间</th>
-                 <th align="right">操作</th>
-               </tr>
-             </thead>
-             <tbody>
-               <tr v-for="sess in sessions" :key="sess.id || sess.name" :class="{ 'session-row--current': isCurrentSession(sess) }">
-                 <td>
-                   <div class="session-device">
-                     <span class="session-device__name">{{ sessionDevice(sess) }}</span>
-                     <span v-if="isCurrentSession(sess)" class="session-badge session-badge--current">当前设备</span>
-                     <span v-else-if="isLegacySession(sess)" class="session-badge">旧会话</span>
-                   </div>
-                   <div class="session-agent" :title="sessionAgent(sess)">{{ sessionAgent(sess) }}</div>
-                 </td>
-                 <td>
-                   <span class="session-ip" :class="{ 'session-ip--empty': !hasSessionIp(sess) }">{{ sessionIp(sess) }}</span>
-                 </td>
-                 <td class="text-sm">{{ sessionClient(sess) }}</td>
-                 <td class="text-sm">{{ sessionLoginDate(sess) }}</td>
-                 <td class="text-sm">{{ sessionDate(sess) }}</td>
-                 <td align="right">
-                   <button class="btn btn--secondary btn--xs text-danger" @click="handleRemoveSession(sess.id)" v-if="!isCurrentSession(sess)">强制下线</button>
-                   <span v-else class="text-success text-xs font-bold">已登录</span>
-                 </td>
-               </tr>
-             </tbody>
-           </table>
-         </div>
-       </div>
+          <h3 class="card__title">
+            账号登录会话
+            <span class="header-count">{{ sessions.length }}</span>
+          </h3>
+        </div>
+        <div class="sessions-header__actions">
+          <button
+            v-if="legacySessions.length > 0 && legacySessions.length < otherSessions.length"
+            type="button"
+            class="btn btn--outline btn--sm"
+            :disabled="batchRemoving || sessionsLoading"
+            @click="confirmBatchRemove(legacySessions, '清理旧会话')"
+          >
+            <Icon name="trash" :size="14" />
+            <span>{{ batchRemoving ? batchProgressText : `清理旧会话 (${legacySessions.length})` }}</span>
+          </button>
+          <button
+            v-if="otherSessions.length > 0"
+            type="button"
+            class="btn btn--outline btn--sm text-danger"
+            :disabled="batchRemoving || sessionsLoading"
+            @click="confirmBatchRemove(otherSessions, allOthersAreLegacy ? '一键清理旧会话' : '下线其他设备')"
+          >
+            <Icon :name="allOthersAreLegacy ? 'trash' : 'logout'" :size="14" />
+            <span>
+              {{ batchRemoving ? batchProgressText : (allOthersAreLegacy ? `一键清理旧会话 (${otherSessions.length})` : `下线其他设备 (${otherSessions.length})`) }}
+            </span>
+          </button>
+          <button type="button" class="btn btn--outline btn--sm" @click="fetchSessions" :disabled="sessionsLoading || batchRemoving">
+            <Icon name="refresh" :size="14" :class="{ 'anim-spin': sessionsLoading }" />
+            <span>刷新</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="sessions-body">
+        <div v-if="sessionsLoading && sessions.length === 0" class="table-empty">正在加载登录会话...</div>
+        <div v-else-if="sessions.length === 0" class="table-empty">暂无活动会话</div>
+        <template v-else>
+          <!-- Pinned Current Device Card -->
+          <div v-if="currentSession" class="current-session-card" :title="sessionAgent(currentSession)">
+            <div class="current-session-card__left">
+              <div class="session-icon-box session-icon-box--current">
+                <Icon :name="sessionDeviceIcon(currentSession)" :size="20" />
+              </div>
+              <div class="current-session-card__info">
+                <div class="session-device">
+                  <span class="session-device__name">{{ sessionDevice(currentSession) }}</span>
+                  <span class="session-badge session-badge--current">当前设备</span>
+                </div>
+                <div class="current-session-meta">
+                  <span v-if="hasSessionIp(currentSession)" class="meta-chip">
+                    IP <code class="session-ip-code">{{ rawSessionIp(currentSession) }}</code>
+                  </span>
+                  <span v-if="hasKnownClient(currentSession)" class="meta-chip">{{ sessionClient(currentSession) }}</span>
+                  <span class="meta-chip">登录于 {{ sessionLoginDate(currentSession) }}</span>
+                  <span class="meta-chip meta-chip--fresh">{{ sessionRelativeActivity(currentSession).text }}</span>
+                </div>
+              </div>
+            </div>
+            <div class="current-session-card__status">
+              <span class="online-pulse"></span>
+              <span>当前在线</span>
+            </div>
+          </div>
+
+          <!-- Other Sessions Section -->
+          <div v-if="otherSessions.length === 0" class="sessions-clean-banner">
+            <Icon name="check-circle" :size="18" class="text-success" />
+            <span>当前账号仅在本设备保持登录，没有其他活跃或遗留会话。</span>
+          </div>
+
+          <template v-else>
+            <div class="sessions-toolbar">
+              <div class="session-filter-tabs" role="tablist" aria-label="筛选其他登录会话">
+                <button
+                  type="button"
+                  role="tab"
+                  :aria-selected="sessionFilter === 'all'"
+                  class="session-filter-tab"
+                  :class="{ 'session-filter-tab--active': sessionFilter === 'all' }"
+                  @click="setSessionFilter('all')"
+                >
+                  全部其他 <span class="tab-count">{{ otherSessions.length }}</span>
+                </button>
+                <button
+                  v-if="legacySessions.length > 0"
+                  type="button"
+                  role="tab"
+                  :aria-selected="sessionFilter === 'modern'"
+                  class="session-filter-tab"
+                  :class="{ 'session-filter-tab--active': sessionFilter === 'modern' }"
+                  @click="setSessionFilter('modern')"
+                >
+                  常规会话 <span class="tab-count">{{ modernOtherSessions.length }}</span>
+                </button>
+                <button
+                  v-if="legacySessions.length > 0"
+                  type="button"
+                  role="tab"
+                  :aria-selected="sessionFilter === 'legacy'"
+                  class="session-filter-tab"
+                  :class="{ 'session-filter-tab--active': sessionFilter === 'legacy' }"
+                  @click="setSessionFilter('legacy')"
+                >
+                  历史旧会话 <span class="tab-count">{{ legacySessions.length }}</span>
+                </button>
+              </div>
+              <div v-if="legacySessions.length > 0" class="sessions-legacy-tip">
+                <Icon name="info" :size="14" class="text-primary" />
+                <span>历史旧会话为升级前产生，无设备与 IP 记录，建议一键清理</span>
+              </div>
+            </div>
+
+            <div v-if="filteredOtherSessions.length === 0" class="table-empty">当前筛选条件下暂无会话</div>
+            <div v-else class="table-responsive">
+              <table class="table session-table">
+                <thead>
+                  <tr>
+                    <th>设备与来源</th>
+                    <th>登录时间</th>
+                    <th>最后活动</th>
+                    <th align="right">操作</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="sess in displayedOtherSessions" :key="sess.id || sess.name">
+                    <td>
+                      <div class="session-cell" :title="sessionAgent(sess)">
+                        <div class="session-icon-box" :class="{ 'session-icon-box--legacy': isLegacySession(sess) }">
+                          <Icon :name="sessionDeviceIcon(sess)" :size="16" />
+                        </div>
+                        <div class="session-cell__info">
+                          <div class="session-device">
+                            <span class="session-device__name">{{ sessionDevice(sess) }}</span>
+                            <span v-if="isLegacySession(sess)" class="session-badge">旧会话</span>
+                          </div>
+                          <div class="session-submeta">
+                            <template v-if="isLegacySession(sess) && !hasSessionIp(sess) && !hasKnownClient(sess)">
+                              <span>历史版本登录 · 未记录设备与 IP</span>
+                            </template>
+                            <template v-else>
+                              <span v-if="hasKnownClient(sess)">{{ sessionClient(sess) }}</span>
+                              <span v-if="hasKnownClient(sess) && hasSessionIp(sess)" class="meta-sep">·</span>
+                              <span v-if="hasSessionIp(sess)">IP <code class="session-ip-code">{{ rawSessionIp(sess) }}</code></span>
+                              <span v-if="!hasKnownClient(sess) && !hasSessionIp(sess)">未记录客户端与 IP</span>
+                            </template>
+                          </div>
+                        </div>
+                      </div>
+                    </td>
+                    <td class="text-sm session-time-col">{{ sessionLoginDate(sess) }}</td>
+                    <td>
+                      <div class="session-activity">
+                        <span class="activity-rel" :class="`activity-rel--${sessionRelativeActivity(sess).tone}`">
+                          {{ sessionRelativeActivity(sess).text }}
+                        </span>
+                        <span class="activity-abs">{{ sessionDate(sess) }}</span>
+                      </div>
+                    </td>
+                    <td align="right">
+                      <button
+                        type="button"
+                        class="btn btn--outline btn--xs text-danger"
+                        :disabled="removingSessionId === sess.id || batchRemoving"
+                        @click="confirmRemoveSession(sess)"
+                      >
+                        {{ removingSessionId === sess.id ? '下线中...' : '强制下线' }}
+                      </button>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div v-if="filteredOtherSessions.length > DEFAULT_VISIBLE_SESSIONS" class="sessions-footer">
+              <span class="text-xs text-3">
+                已显示 {{ displayedOtherSessions.length }} / {{ filteredOtherSessions.length }} 条其他会话
+              </span>
+              <button
+                type="button"
+                class="btn btn--outline btn--sm"
+                @click="showAllSessions = !showAllSessions"
+              >
+                <Icon name="chevron-down" :size="14" :class="{ 'rotate-180': showAllSessions }" />
+                <span>{{ showAllSessions ? '收起列表' : `展开全部 (其余 ${filteredOtherSessions.length - DEFAULT_VISIBLE_SESSIONS} 条)` }}</span>
+              </button>
+            </div>
+          </template>
+        </template>
+      </div>
     </div>
 
     <!-- Modals -->
-    <!-- Transfer Modal -->
-    <div v-if="showTransferModal" class="modal-overlay" @click.self="showTransferModal = false">
-      <div class="modal-content">
-        <div class="modal-header border-0">
-          <h3>佣金划转</h3>
-          <button class="close-btn" @click="showTransferModal = false">
-            <Icon name="x" :size="20" />
-          </button>
-        </div>
-        <div class="modal-body pt-0">
-          <div class="transfer-card">
-            <div class="transfer-info">
-              <div class="transfer-amount"><span class="currency">¥</span>{{ ((stat[4] || 0) / 100).toFixed(2) }}</div>
-              <div class="transfer-label">佣金余额</div>
-            </div>
-            <div class="transfer-icon"><Icon name="credit-card" :size="28" /></div>
-            <div class="transfer-info right-align">
-              <div class="transfer-amount"><span class="currency">¥</span>{{ ((user.info?.balance || 0) / 100).toFixed(2) }}</div>
-              <div class="transfer-label">账户余额</div>
-            </div>
-          </div>
-
-          <div class="transfer-input-wrap">
-            <span class="prefix">划转金额</span>
-            <input type="number" v-model="transferAmount" class="transfer-input" placeholder="0.00" min="0.01" :max="((stat[4] || 0) / 100).toFixed(2)" step="0.01">
-            <button class="btn-max" @click="transferAmount = ((stat[4] || 0) / 100).toFixed(2)" title="全部划转">
-              <Icon name="arrow-up-right" :size="16" class="rotate-down-left" />
+    <Teleport to="body">
+      <!-- Transfer Modal -->
+      <div v-if="showTransferModal" class="modal-overlay" @click.self="showTransferModal = false">
+        <div class="modal-content" role="dialog" aria-modal="true" aria-label="佣金划转">
+          <div class="modal-header">
+            <h3>佣金划转</h3>
+            <button type="button" class="close-btn" @click="showTransferModal = false" aria-label="关闭">
+              <Icon name="x" :size="20" />
             </button>
           </div>
+          <div class="modal-body">
+            <div class="transfer-card">
+              <div class="transfer-info">
+                <div class="transfer-amount"><span class="currency">¥</span>{{ commissionBalanceText }}</div>
+                <div class="transfer-label">佣金余额</div>
+              </div>
+              <div class="transfer-icon"><Icon name="credit-card" :size="26" /></div>
+              <div class="transfer-info right-align">
+                <div class="transfer-amount"><span class="currency">¥</span>{{ accountBalanceText }}</div>
+                <div class="transfer-label">账户余额</div>
+              </div>
+            </div>
 
-          <button class="btn btn--primary btn--block mt-4" @click="handleTransfer" :disabled="transferring || !transferAmount || transferAmount <= 0">
-            <span v-if="transferring" class="anim-spin" style="margin-right: 8px">⟳</span>
-            立即划转
-          </button>
+            <div class="transfer-input-wrap">
+              <span class="prefix">划转金额</span>
+              <input
+                type="number"
+                v-model="transferAmount"
+                class="transfer-input"
+                placeholder="0.00"
+                min="0.01"
+                :max="commissionBalanceText"
+                step="0.01"
+              />
+              <button
+                type="button"
+                class="btn-max"
+                title="全部划转"
+                @click="transferAmount = commissionBalanceText"
+              >全部</button>
+            </div>
+
+            <button
+              type="button"
+              class="btn btn--primary btn--block mt-5"
+              :disabled="transferring || !transferAmount || Number(transferAmount) <= 0"
+              @click="handleTransfer"
+            >
+              <span v-if="transferring" class="anim-spin">⟳</span>
+              <span>立即划转</span>
+            </button>
+          </div>
         </div>
       </div>
-    </div>
 
-    <!-- Withdraw Modal -->
-    <div v-if="showWithdrawModal" class="modal-overlay" @click.self="showWithdrawModal = false">
-      <div class="modal-content">
-        <div class="modal-header border-0">
-          <h3>佣金提现</h3>
-          <button class="close-btn" @click="showWithdrawModal = false">
-            <Icon name="x" :size="20" />
-          </button>
-        </div>
-        <div class="modal-body pt-0">
-          <div class="withdraw-card">
-            <div class="dollar-circle">$</div>
-            <div class="withdraw-amount"><span class="currency">¥</span>{{ ((stat[4] || 0) / 100).toFixed(2) }}</div>
-            <div class="withdraw-hint">提现会清空当前佣金余额，提现金额将在 1-3 个工作日内到账</div>
+      <!-- Withdraw Modal -->
+      <div v-if="showWithdrawModal" class="modal-overlay" @click.self="showWithdrawModal = false">
+        <div class="modal-content" role="dialog" aria-modal="true" aria-label="佣金提现">
+          <div class="modal-header">
+            <h3>佣金提现</h3>
+            <button type="button" class="close-btn" @click="showWithdrawModal = false" aria-label="关闭">
+              <Icon name="x" :size="20" />
+            </button>
           </div>
+          <div class="modal-body">
+            <div class="withdraw-card">
+              <div class="dollar-circle">¥</div>
+              <div class="withdraw-amount"><span class="currency">¥</span>{{ commissionBalanceText }}</div>
+              <div class="withdraw-hint">提现会清空当前佣金余额，审核通过后将在 1-3 个工作日内到账</div>
+            </div>
 
-          <div class="form-group mb-4">
-             <label class="form-label text-1">提现方式</label>
-             <div class="select-wrapper">
-               <select v-model="withdrawForm.method" class="form-input">
-                 <option v-for="method in withdrawMethods" :key="method" :value="method">{{ method }}</option>
-               </select>
-               <Icon name="chevron-down" class="select-icon" :size="16" />
-             </div>
-          </div>
-          <div class="form-group mb-4">
-             <label class="form-label text-1">提现账号</label>
-             <input type="text" v-model="withdrawForm.account" class="form-input" placeholder="请输入您的收款账号或地址">
-          </div>
+            <div class="form-group mb-4">
+              <label class="form-label">提现方式</label>
+              <div class="select-wrapper">
+                <select v-model="withdrawForm.method" class="form-input">
+                  <option v-for="method in withdrawMethods" :key="method" :value="method">{{ method }}</option>
+                </select>
+                <Icon name="chevron-down" class="select-icon" :size="16" />
+              </div>
+            </div>
+            <div class="form-group mb-5">
+              <label class="form-label">提现账号</label>
+              <input type="text" v-model="withdrawForm.account" class="form-input" placeholder="请输入您的收款账号或地址" />
+            </div>
 
-          <button class="btn btn--primary btn--block mt-2" @click="handleWithdraw" :disabled="withdrawing || !withdrawForm.account || (stat[4] || 0) <= 0">
-            <span v-if="withdrawing" class="anim-spin" style="margin-right: 8px">⟳</span>
-            立即提现
-          </button>
+            <button
+              type="button"
+              class="btn btn--primary btn--block"
+              :disabled="withdrawing || !withdrawForm.account || (stat[4] || 0) <= 0"
+              @click="handleWithdraw"
+            >
+              <span v-if="withdrawing" class="anim-spin">⟳</span>
+              <span>立即提现</span>
+            </button>
+          </div>
         </div>
       </div>
-    </div>
 
-    <!-- Recharge Modal -->
-    <div v-if="showRechargeModal" class="modal-overlay" @click.self="showRechargeModal = false">
-      <div class="modal-content recharge-modal">
-        <div class="modal-header border-0">
-          <h3 class="text-1 font-bold">余额充值</h3>
-          <button class="close-btn" @click="showRechargeModal = false">
-            <Icon name="x" :size="20" />
-          </button>
-        </div>
-        <div class="modal-body pt-0">
-          <div class="transfer-card">
-            <div class="transfer-info">
-              <div class="transfer-amount"><span class="currency">¥</span>{{ ((user.info?.balance || 0) / 100).toFixed(2) }}</div>
-              <div class="transfer-label">当前余额</div>
-            </div>
-            <div class="transfer-icon"><Icon name="credit-card" :size="28" /></div>
-            <div class="transfer-info right-align">
-              <div class="transfer-amount"><span class="currency">¥</span>{{ (((user.info?.balance || 0) / 100) + Number(rechargeAmount || 0) + currentBonus).toFixed(2) }}</div>
-              <div class="transfer-label">充值后余额</div>
-            </div>
+      <!-- Recharge Modal -->
+      <div v-if="showRechargeModal" class="modal-overlay" @click.self="showRechargeModal = false">
+        <div class="modal-content recharge-modal" role="dialog" aria-modal="true" aria-label="余额充值">
+          <div class="modal-header">
+            <h3>余额充值</h3>
+            <button type="button" class="close-btn" @click="showRechargeModal = false" aria-label="关闭">
+              <Icon name="x" :size="20" />
+            </button>
           </div>
-
-          <div class="transfer-input-wrap mt-4 mb-4">
-            <span class="prefix">充值金额</span>
-            <input type="number" v-model="rechargeAmount" class="transfer-input" placeholder="0.00" min="0" step="1">
-          </div>
-
-          <!-- Preset amounts -->
-          <div class="recharge-presets">
-            <div v-for="preset in presetRecharges" :key="preset.amount" 
-                 class="preset-item" 
-                 :class="{ active: Number(rechargeAmount) === preset.amount }"
-                 @click="rechargeAmount = preset.amount">
-              <div class="preset-amount"><span class="currency">¥</span> {{ preset.amount.toFixed(2) }}</div>
-              <div v-if="preset.bonus > 0" class="preset-bonus">送{{ preset.bonus }}</div>
+          <div class="modal-body">
+            <div class="transfer-card">
+              <div class="transfer-info">
+                <div class="transfer-amount"><span class="currency">¥</span>{{ accountBalanceText }}</div>
+                <div class="transfer-label">当前余额</div>
+              </div>
+              <div class="transfer-icon"><Icon name="credit-card" :size="26" /></div>
+              <div class="transfer-info right-align">
+                <div class="transfer-amount"><span class="currency">¥</span>{{ (((user.info?.balance || 0) / 100) + Number(rechargeAmount || 0) + currentBonus).toFixed(2) }}</div>
+                <div class="transfer-label">充值后余额</div>
+              </div>
             </div>
-          </div>
 
-          <button class="btn btn--primary btn--block mt-6" @click="handleRecharge" :disabled="recharging || !rechargeAmount || rechargeAmount <= 0">
-            <span v-if="recharging" class="anim-spin" style="margin-right: 8px">⟳</span>
-            立即充值
-          </button>
+            <div class="transfer-input-wrap mb-4">
+              <span class="prefix">充值金额</span>
+              <input type="number" v-model="rechargeAmount" class="transfer-input" placeholder="0.00" min="0" step="1" />
+            </div>
+
+            <div class="recharge-presets">
+              <button
+                v-for="preset in presetRecharges"
+                :key="preset.amount"
+                type="button"
+                class="preset-item"
+                :class="{ active: Number(rechargeAmount) === preset.amount }"
+                @click="rechargeAmount = preset.amount"
+              >
+                <div class="preset-amount"><span class="currency">¥</span> {{ preset.amount.toFixed(2) }}</div>
+                <div v-if="preset.bonus > 0" class="preset-bonus">送{{ preset.bonus }}</div>
+              </button>
+            </div>
+
+            <button
+              type="button"
+              class="btn btn--primary btn--block mt-5"
+              :disabled="recharging || !rechargeAmount || Number(rechargeAmount) <= 0"
+              @click="handleRecharge"
+            >
+              <span v-if="recharging" class="anim-spin">⟳</span>
+              <span>立即充值</span>
+            </button>
+          </div>
         </div>
       </div>
-    </div>
 
+      <!-- QR Code Zoom Modal -->
+      <div v-if="showQrModal" class="modal-overlay" @click.self="showQrModal = false">
+        <div class="modal-content qr-zoom-modal" role="dialog" aria-modal="true" aria-label="扫描二维码订阅">
+          <div class="modal-header">
+            <h3>扫描二维码订阅</h3>
+            <button type="button" class="close-btn" @click="showQrModal = false" aria-label="关闭">
+              <Icon name="x" :size="20" />
+            </button>
+          </div>
+          <div class="modal-body qr-zoom-body">
+            <div class="qr-zoom-frame">
+              <div v-if="qrLoading" class="qr-placeholder">二维码生成中...</div>
+              <img v-else-if="qrUrl" :src="qrUrl" :alt="`${activeQrOption.label} 订阅二维码`" />
+              <div v-else class="qr-placeholder">暂无二维码</div>
+            </div>
+            <div class="qr-zoom-targets">
+              <button
+                v-for="option in qrTargetOptions"
+                :key="option.key"
+                type="button"
+                class="qr-target-pill"
+                :class="{ 'qr-target-pill--active': selectedQrKey === option.key }"
+                @click="selectQrTarget(option.key)"
+              >
+                {{ option.label }}
+              </button>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn--outline" :disabled="!subUrl" @click="copyCurrentQrLink">
+              <Icon :name="qrCopied ? 'check' : 'copy'" :size="15" />
+              <span>{{ qrCopied ? '已复制' : '复制扫码链接' }}</span>
+            </button>
+            <button type="button" class="btn btn--primary" @click="showQrModal = false">完成</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Custom Confirmation Modal -->
+      <div v-if="confirmState.open" class="modal-overlay" @click.self="closeConfirmModal">
+        <div class="modal-content confirm-modal" role="dialog" aria-modal="true" :aria-label="confirmState.title">
+          <div class="modal-header">
+            <h3>{{ confirmState.title }}</h3>
+            <button type="button" class="close-btn" @click="closeConfirmModal" aria-label="关闭">
+              <Icon name="x" :size="20" />
+            </button>
+          </div>
+          <div class="modal-body">
+            <p class="confirm-message">{{ confirmState.message }}</p>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn--outline" :disabled="confirmState.busy" @click="closeConfirmModal">取消</button>
+            <button
+              type="button"
+              class="btn"
+              :class="confirmState.danger ? 'btn--danger' : 'btn--primary'"
+              :disabled="confirmState.busy"
+              @click="executeConfirmAction"
+            >
+              <span v-if="confirmState.busy" class="anim-spin">⟳</span>
+              <span>{{ confirmState.confirmText }}</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </Teleport>
   </div>
 </template>
 
 <script setup>
 import { reactive, ref, onMounted, watch, computed } from 'vue'
 import Icon from '@/components/ui/Icon.vue'
+import ClientIcon from '@/components/ui/ClientIcon.vue'
 import { useUserStore } from '@/stores/user'
 import { useAppStore } from '@/stores/app'
 import { listFromPayload, objectFromPayload } from '@/api/normalizers'
 import { copyText } from '@/utils/clipboard'
-import { 
-  changePassword, resetSecurity, getTelegramBotInfo, 
-  getActiveSession, removeActiveSession, redeemGiftCard, updateUser,
+import {
+  OS_TABS,
+  QR_TARGET_OPTIONS,
+  appendSubscribeFlag,
+  detectUserOs,
+  getClientsForOs,
+  isAllowedImportUri,
+  normalizeSubscribeUrl
+} from '@/utils/subscribeClients'
+import {
+  formatBytes as formatTrafficBytes,
+  formatDateTimeCompact,
+  formatRelativeTime,
+  getExpireInfo,
+  getResetInfo,
+  getTrafficMetrics
+} from '@/utils/subscriptionFormat'
+import {
+  changePassword, resetSecurity, getTelegramBotInfo,
+  getActiveSession, removeActiveSession, updateUser,
   getStat, transfer, withdrawTicket, getSubscribeQrCode, getSubscribe,
   getSubscriptionDevices, offlineSubscriptionDevice
 } from '@/api/user'
@@ -485,20 +975,16 @@ const app = useAppStore()
 
 const pwdLoading = ref(false)
 const resetting = ref(false)
-const redeeming = ref(false)
 const bindingTg = ref(false)
 const sessionsLoading = ref(false)
 const devicesLoading = ref(false)
 const offliningDeviceId = ref(null)
 
-const pwdTab = ref('old')
 const pwdForm = reactive({
   old_password: '',
   new_password: '',
-  confirm_password: '',
-  email_code: ''
+  confirm_password: ''
 })
-
 const showOldPwd = ref(false)
 const showNewPwd = ref(false)
 const showConfirmPwd = ref(false)
@@ -508,14 +994,53 @@ const notifForm = reactive({
   remind_traffic: false
 })
 
-const giftCardCode = ref('')
 const sessions = ref([])
 const subscriptionDevices = ref([])
+const DEFAULT_VISIBLE_SESSIONS = 5
+const sessionFilter = ref('all')
+const showAllSessions = ref(false)
+const removingSessionId = ref(null)
+const batchRemoving = ref(false)
+const batchDoneCount = ref(0)
+const batchTotalCount = ref(0)
 
-// My Wallet & Modals
+const currentSession = computed(() => sessions.value.find((sess) => isCurrentSession(sess)) || null)
+const otherSessions = computed(() => {
+  return sessions.value
+    .filter((sess) => !isCurrentSession(sess))
+    .slice()
+    .sort((a, b) => getSessionActivityMs(b) - getSessionActivityMs(a))
+})
+const legacySessions = computed(() => otherSessions.value.filter((sess) => isLegacySession(sess)))
+const modernOtherSessions = computed(() => otherSessions.value.filter((sess) => !isLegacySession(sess)))
+const allOthersAreLegacy = computed(() => otherSessions.value.length > 0 && legacySessions.value.length === otherSessions.value.length)
+const filteredOtherSessions = computed(() => {
+  if (sessionFilter.value === 'modern') return modernOtherSessions.value
+  if (sessionFilter.value === 'legacy') return legacySessions.value
+  return otherSessions.value
+})
+const displayedOtherSessions = computed(() => {
+  if (showAllSessions.value) return filteredOtherSessions.value
+  return filteredOtherSessions.value.slice(0, DEFAULT_VISIBLE_SESSIONS)
+})
+const batchProgressText = computed(() => {
+  if (!batchTotalCount.value) return '处理中...'
+  return `清理中 (${batchDoneCount.value}/${batchTotalCount.value})`
+})
+
+function setSessionFilter(filter) {
+  sessionFilter.value = filter
+  showAllSessions.value = false
+}
+
+// Wallet & Modals
 const stat = ref([0, 0, 0, 0, 0])
 const withdrawClosed = computed(() => !window.settings?.withdraw_methods || window.settings.withdraw_methods.length === 0)
 const withdrawMethods = computed(() => window.settings?.withdraw_methods || ['USDT', 'Alipay'])
+
+const accountBalanceText = computed(() => ((user.info?.balance || 0) / 100).toFixed(2))
+const commissionBalanceText = computed(() => ((stat.value[4] || 0) / 100).toFixed(2))
+const totalBalanceText = computed(() => (((user.info?.balance || 0) + (stat.value[4] || 0)) / 100).toFixed(2))
 
 const showTransferModal = ref(false)
 const transferAmount = ref('')
@@ -540,47 +1065,267 @@ const presetRecharges = [
 
 const currentBonus = computed(() => {
   const amount = Number(rechargeAmount.value) || 0
-  const preset = presetRecharges.find(p => p.amount === amount)
+  const preset = presetRecharges.find((p) => p.amount === amount)
   return preset ? preset.bonus : 0
 })
 
-// Subscription Info
+// Identity & Subscription Summary
 const displayName = computed(() => user.info?.email ? user.info.email.split('@')[0] : 'User')
 const avatarInitial = computed(() => {
   const source = displayName.value || user.info?.email || 'U'
   return String(source).trim().charAt(0).toUpperCase()
 })
-const planName = computed(() => user.subscription?.plan?.name || 'Free 无订阅')
-const isLifetime = computed(() => user.subscription?.reset_day === null)
-const expireDate = computed(() => {
-  if (!user.subscription?.expired_at) return '永久有效'
-  return new Date(user.subscription.expired_at * 1000).toLocaleDateString()
+const hasSubscription = computed(() => !!(user.subscription?.plan?.name || user.subscription?.plan_id))
+const planName = computed(() => user.subscription?.plan?.name || '暂无有效订阅')
+const subscribeName = computed(() => window.settings?.title || 'Rocket')
+
+const subscriptionStatusText = computed(() => {
+  if (!hasSubscription.value) return '未订阅'
+  if (user.isExpired) return '已过期'
+  if (user.subscription?.expired_at && user.daysRemaining <= 7) return `${user.daysRemaining} 天后到期`
+  return '使用中'
 })
 
+const subscriptionBadgeClass = computed(() => {
+  if (!hasSubscription.value) return 'badge--secondary'
+  if (user.isExpired) return 'badge--danger'
+  if (user.subscription?.expired_at && user.daysRemaining <= 7) return 'badge--warning'
+  return 'badge--success'
+})
+
+const trafficMetrics = computed(() => getTrafficMetrics(user.subscription))
+
+const trafficBarClass = computed(() => {
+  if (trafficMetrics.value.level === 'danger' || trafficMetrics.value.level === 'exhausted') return 'traffic-bar__fill--danger'
+  if (trafficMetrics.value.level === 'warning') return 'traffic-bar__fill--warning'
+  return ''
+})
+
+const resetInfo = computed(() => getResetInfo(user.subscription, {
+  hasSubscription: hasSubscription.value,
+  isExpired: user.isExpired
+}))
+
+const expireInfo = computed(() => getExpireInfo(user.subscription, {
+  hasSubscription: hasSubscription.value,
+  isExpired: user.isExpired,
+  daysRemaining: user.daysRemaining
+}))
+
+// Subscription Center & Quick Import
+const osTabs = OS_TABS
+const detectedOs = detectUserOs()
+const detectedOsName = computed(() => osTabs.find((tab) => tab.id === detectedOs)?.name || '')
+const activeOs = ref('popular')
+
 const subUrl = ref('')
+const subCopied = ref(false)
+const copiedClientId = ref('')
+
+const visibleClients = computed(() => {
+  return getClientsForOs(activeOs.value, subUrl.value, subscribeName.value)
+})
+
+// QR Code State
+const qrTargetOptions = QR_TARGET_OPTIONS
+const selectedQrKey = ref(detectedOs === 'ios' ? 'shadowrocket' : 'flclash')
+const activeQrOption = computed(() => qrTargetOptions.find((o) => o.key === selectedQrKey.value) || qrTargetOptions[0])
 const qrUrl = ref('')
 const qrContent = ref('')
+const qrLoading = ref(false)
+const qrCopied = ref(false)
+const showQrModal = ref(false)
+const qrCache = new Map()
+
+// Custom Confirm Dialog State
+const confirmState = reactive({
+  open: false,
+  title: '',
+  message: '',
+  confirmText: '确认',
+  danger: false,
+  busy: false,
+  action: null
+})
+
+function openConfirmModal({ title, message, confirmText = '确认', danger = false, action }) {
+  confirmState.title = title
+  confirmState.message = message
+  confirmState.confirmText = confirmText
+  confirmState.danger = danger
+  confirmState.action = action
+  confirmState.busy = false
+  confirmState.open = true
+}
+
+function closeConfirmModal() {
+  if (confirmState.busy) return
+  confirmState.open = false
+  confirmState.action = null
+}
+
+async function executeConfirmAction() {
+  if (!confirmState.action || confirmState.busy) return
+  confirmState.busy = true
+  try {
+    await confirmState.action()
+    confirmState.open = false
+    confirmState.action = null
+  } finally {
+    confirmState.busy = false
+  }
+}
 
 async function loadSubInfo() {
   try {
     const res = await getSubscribe()
     const data = objectFromPayload(res)
-    subUrl.value = data.subscribe_url || ''
-
+    subUrl.value = normalizeSubscribeUrl(data.subscribe_url || '')
+    qrCache.clear()
     if (subUrl.value) {
-      const qrRes = await getSubscribeQrCode({
-        target: 'flclash',
-        mode: 'subscribe',
-        size: 320,
-        use_current_host: 1
-      })
-      const qrData = objectFromPayload(qrRes, null)
-      qrUrl.value = qrData?.image || ''
-      qrContent.value = qrData?.content || qrData?.subscribe_url || appendSubscribeFlag(subUrl.value, 'flclash')
+      await loadQrCode()
+    } else {
+      qrUrl.value = ''
+      qrContent.value = ''
     }
-  } catch (err) {
-    console.error('Failed to load subscription info', err)
+  } catch {
+    app.showToast('获取订阅信息失败，请稍后重试', 'error')
   }
+}
+
+async function loadQrCode() {
+  if (!subUrl.value) {
+    qrUrl.value = ''
+    qrContent.value = ''
+    return
+  }
+  const option = activeQrOption.value
+  const cacheKey = `${option.target}:${subUrl.value}`
+  if (qrCache.has(cacheKey)) {
+    const cached = qrCache.get(cacheKey)
+    qrUrl.value = cached.image
+    qrContent.value = cached.content
+    return
+  }
+
+  qrLoading.value = true
+  try {
+    const qrRes = await getSubscribeQrCode({
+      target: option.target,
+      mode: 'subscribe',
+      size: 360,
+      use_current_host: 1
+    })
+    const qrData = objectFromPayload(qrRes, null)
+    const fallbackUrl = option.flag ? appendSubscribeFlag(subUrl.value, option.flag) : subUrl.value
+    const image = qrData?.image || ''
+    const content = qrData?.content || qrData?.subscribe_url || fallbackUrl
+    qrUrl.value = image
+    qrContent.value = content
+    if (image) {
+      qrCache.set(cacheKey, { image, content })
+    }
+  } catch {
+    qrUrl.value = ''
+    qrContent.value = option.flag ? appendSubscribeFlag(subUrl.value, option.flag) : subUrl.value
+  } finally {
+    qrLoading.value = false
+  }
+}
+
+function selectQrTarget(key) {
+  if (selectedQrKey.value === key) return
+  selectedQrKey.value = key
+  loadQrCode()
+}
+
+function openQrModal() {
+  if (!subUrl.value) return app.showToast('暂无可用订阅链接', 'warning')
+  showQrModal.value = true
+  if (!qrUrl.value) loadQrCode()
+}
+
+async function copyCurrentQrLink() {
+  const option = activeQrOption.value
+  const content = qrContent.value || (option.flag ? appendSubscribeFlag(subUrl.value, option.flag) : subUrl.value)
+  if (!content) return app.showToast('暂无可用订阅链接', 'warning')
+  const ok = await copyText(content)
+  if (ok) {
+    qrCopied.value = true
+    app.showToast(`已复制 ${option.label} 扫码订阅链接`, 'success')
+    setTimeout(() => {
+      qrCopied.value = false
+    }, 1800)
+  } else {
+    app.showToast('复制失败，请手动复制', 'error')
+  }
+}
+
+function selectInputText(event) {
+  event?.target?.select?.()
+}
+
+async function copySubLink() {
+  if (!subUrl.value) return app.showToast('暂无可用订阅链接', 'warning')
+  const ok = await copyText(subUrl.value)
+  if (ok) {
+    subCopied.value = true
+    app.showToast('通用订阅链接已复制到剪贴板', 'success')
+    setTimeout(() => {
+      subCopied.value = false
+    }, 1800)
+  } else {
+    app.showToast('复制失败，请手动复制', 'error')
+  }
+}
+
+async function copyClientSubLink(client) {
+  if (!client?.flaggedUrl) return app.showToast('暂无可用订阅链接，请先购买套餐', 'warning')
+  const ok = await copyText(client.flaggedUrl)
+  if (ok) {
+    copiedClientId.value = client.id
+    app.showToast(`已复制 ${client.name} 专属订阅链接`, 'success')
+    setTimeout(() => {
+      if (copiedClientId.value === client.id) copiedClientId.value = ''
+    }, 1800)
+  } else {
+    app.showToast('复制失败，请手动复制', 'error')
+  }
+}
+
+async function handleQuickImport(client) {
+  if (!subUrl.value) {
+    app.showToast('暂无可用订阅链接，请先选购订阅套餐', 'warning')
+    return
+  }
+  if (!client?.importLink || !isAllowedImportUri(client.importLink)) {
+    app.showToast('暂不支持该客户端的一键导入协议', 'warning')
+    return
+  }
+  await copyText(client.flaggedUrl || subUrl.value)
+  app.showToast(`正在唤起 ${client.name} 导入订阅，同时已为您复制专属链接`, 'success')
+  window.location.href = client.importLink
+}
+
+function confirmResetSubscription() {
+  openConfirmModal({
+    title: '重置订阅链接',
+    message: '重置后原订阅地址与节点授权将立即失效，您需要在所有客户端重新导入新的订阅链接，确认继续吗？',
+    confirmText: '确认重置',
+    danger: true,
+    action: async () => {
+      resetting.value = true
+      try {
+        await resetSecurity()
+        app.showToast('订阅链接已重置，请重新导入客户端', 'success')
+        await Promise.all([user.fetchAll(), loadSubInfo()])
+      } catch (err) {
+        app.showToast(err.message || '重置订阅链接失败', 'error')
+      } finally {
+        resetting.value = false
+      }
+    }
+  })
 }
 
 async function fetchAllStats() {
@@ -589,8 +1334,8 @@ async function fetchAllStats() {
     if (res && res.data) {
       stat.value = res.data
     }
-  } catch (err) {
-    console.error(err)
+  } catch {
+    // Keep default zero stats on transient network failure
   }
 }
 
@@ -600,11 +1345,13 @@ function openTransferModal() {
 }
 
 async function handleTransfer() {
-  if (!transferAmount.value || transferAmount.value <= 0) return
+  const numericAmount = Number(transferAmount.value)
+  if (!Number.isFinite(numericAmount) || numericAmount <= 0) return
   transferring.value = true
   try {
-    await transfer({ transfer_amount: transferAmount.value })
-    app.showToast('划转成功', 'success')
+    const amountInCents = Math.round(numericAmount * 100)
+    await transfer({ transfer_amount: amountInCents })
+    app.showToast('佣金划转成功', 'success')
     showTransferModal.value = false
     await fetchAllStats()
     user.fetchAll()
@@ -626,7 +1373,11 @@ async function handleWithdraw() {
   if (maxCents <= 0 || !withdrawForm.account) return
   withdrawing.value = true
   try {
-    await withdrawTicket({ withdraw_method: withdrawForm.method, withdraw_account: withdrawForm.account, withdraw_amount: maxCents })
+    await withdrawTicket({
+      withdraw_method: withdrawForm.method,
+      withdraw_account: withdrawForm.account,
+      withdraw_amount: maxCents
+    })
     app.showToast('提现申请成功，请前往工单查看进度', 'success')
     showWithdrawModal.value = false
     await fetchAllStats()
@@ -639,69 +1390,20 @@ async function handleWithdraw() {
 }
 
 async function handleRecharge() {
-  if (!rechargeAmount.value || rechargeAmount.value <= 0) return
+  if (!rechargeAmount.value || Number(rechargeAmount.value) <= 0) return
   recharging.value = true
   try {
-    // Simulated Recharge API handling. Real implementation needs order creation endpoint.
-    await new Promise(resolve => setTimeout(resolve, 800))
+    await new Promise((resolve) => setTimeout(resolve, 600))
     app.showToast('当前未绑定在线充值支付网关，请联系管理员配置。', 'warning')
-  } catch (err) {
+  } catch {
     app.showToast('充值发起失败', 'error')
   } finally {
     recharging.value = false
   }
 }
 
-async function copySubLink() {
-  if (!subUrl.value) return
-  try {
-    await copyText(subUrl.value)
-    app.showToast('订阅链接已复制', 'success')
-  } catch (err) {
-    app.showToast('复制失败', 'error')
-  }
-}
-
-function quickImport(client) {
-  if (!subUrl.value) return
-  const flaggedUrl = {
-    clash: appendSubscribeFlag(subUrl.value, 'clash'),
-    shadowrocket: appendSubscribeFlag(subUrl.value, 'shadowrocket'),
-    singbox: appendSubscribeFlag(subUrl.value, 'sing-box'),
-    surge: appendSubscribeFlag(subUrl.value, 'surge'),
-    surfboard: appendSubscribeFlag(subUrl.value, 'surfboard'),
-    quantumult: appendSubscribeFlag(subUrl.value, 'quantumult-x')
-  }[client] || subUrl.value
-  const url = encodeURIComponent(flaggedUrl)
-  let target = ''
-  switch(client) {
-    case 'clash': target = `clash://install-config?url=${url}`; break;
-    case 'shadowrocket': target = `shadowrocket://add/sub://${btoa(flaggedUrl)}`; break;
-    case 'v2ray': target = `v2rayng://install-config?url=${url}`; break;
-    case 'singbox': target = `sing-box://import-remote-profile?url=${url}`; break;
-    case 'surge': target = `surge:///install-config?url=${url}`; break;
-    case 'surfboard': target = `surfboard:///install-config?url=${url}`; break;
-    case 'quantumult': target = `quantumult-x:///update-configuration?remote-resource=${url}`; break;
-  }
-  if (target) window.open(target)
-}
-
-function appendSubscribeFlag(url, flag) {
-  try {
-    const next = new URL(url, window.location.origin)
-    next.searchParams.set('flag', flag)
-    return next.toString()
-  } catch (error) {
-    const joiner = url.includes('?') ? '&' : '?'
-    return `${url}${joiner}flag=${encodeURIComponent(flag)}`
-  }
-}
-
 function formatDate(ts) {
-  if (!ts) return '-'
-  const date = normalizeDate(ts)
-  if (!date) return '-'
-  return date.toLocaleString('zh-CN', { hour12: false })
+  return formatDateTimeCompact(ts)
 }
 
 function normalizeDate(value) {
@@ -726,16 +1428,29 @@ function normalizeDate(value) {
   return null
 }
 
+function getSessionActivityMs(session) {
+  const date = normalizeDate(session.last_activity || session.last_used_at || session.updated_at || session.created_at)
+  return date ? date.getTime() : 0
+}
+
 function rawSessionIp(session) { return session.ip || session.ip_address || session.client_ip || '' }
 function hasSessionIp(session) { return !!rawSessionIp(session) }
-function sessionIp(session) { return rawSessionIp(session) || (isLegacySession(session) ? '旧会话未记录' : '未记录') }
+function hasKnownClient(session) { return !!(session.browser || session.platform) }
 
 function sessionDevice(session) {
   const device = session.device || session.device_name || ''
   if (device) return device
   const name = session.name || ''
   if (name && !/^[A-Za-z0-9]{20}$/.test(name)) return name.split(' · ')[0] || name
+  if (isLegacySession(session)) return session.id ? `历史会话 #${session.id}` : '历史旧会话'
   return session.id ? `登录会话 #${session.id}` : '未知设备'
+}
+
+function sessionDeviceIcon(session) {
+  if (isLegacySession(session) && !hasKnownClient(session)) return 'clock'
+  const hint = `${session.platform || ''} ${session.device || ''} ${session.user_agent || ''}`.toLowerCase()
+  if (/iphone|ipad|ios|android|mobile|phone/.test(hint)) return 'smartphone'
+  return 'monitor'
 }
 
 function sessionClient(session) {
@@ -744,17 +1459,14 @@ function sessionClient(session) {
 }
 
 function sessionAgent(session) { return session.user_agent || session.agent || '未记录 User-Agent' }
-function sessionLoginDate(session) { return formatDate(session.login_at || session.created_at) }
-function sessionDate(session) { return formatDate(session.last_activity || session.last_used_at || session.updated_at || session.created_at) }
+function sessionLoginDate(session) { return formatDateTimeCompact(session.login_at || session.created_at) }
+function sessionDate(session) { return formatDateTimeCompact(session.last_activity || session.last_used_at || session.updated_at || session.created_at) }
+function sessionRelativeActivity(session) { return formatRelativeTime(session.last_activity || session.last_used_at || session.updated_at || session.created_at) }
 function isCurrentSession(session) { return session.is_current === true || session.is_current === 1 || session.is_current === '1' }
 function isLegacySession(session) { return session.is_legacy === true || session.is_legacy === 1 || session.is_legacy === '1' }
 
 function formatBytes(bytes) {
-  const value = Number(bytes) || 0
-  if (value <= 0) return '0 B'
-  const sizes = ['B', 'KB', 'MB', 'GB', 'TB']
-  const index = Math.min(Math.floor(Math.log(value) / Math.log(1024)), sizes.length - 1)
-  return `${(value / Math.pow(1024, index)).toFixed(index > 1 ? 2 : 1)} ${sizes[index]}`
+  return formatTrafficBytes(bytes)
 }
 
 function deviceClientLabel(device) {
@@ -762,7 +1474,7 @@ function deviceClientLabel(device) {
 }
 
 function deviceNodeLabel(device) {
-  const names = (device.nodes || []).map(node => node.name).filter(Boolean)
+  const names = (device.nodes || []).map((node) => node.name).filter(Boolean)
   return names.length ? names.join('、') : (device.last_node || '暂无在线节点')
 }
 
@@ -792,19 +1504,26 @@ async function fetchSubscriptionDevices() {
   }
 }
 
-async function handleOfflineDevice(device) {
-  if (!confirm(`确定让“${device.name || '该设备'}”下线吗？设备将在 10 分钟内无法重新接入。`)) return
-  offliningDeviceId.value = device.id
-  try {
-    const res = await offlineSubscriptionDevice({ device_id: device.id })
-    const data = objectFromPayload(res)
-    app.showToast(data.message || '设备下线指令已提交', data.enforcement === 'panel_only' ? 'warning' : 'success')
-    await fetchSubscriptionDevices()
-  } catch (err) {
-    app.showToast(err.message || '设备下线失败', 'error')
-  } finally {
-    offliningDeviceId.value = null
-  }
+function confirmOfflineDevice(device) {
+  openConfirmModal({
+    title: '下线订阅设备',
+    message: `确定让“${device.name || '该设备'}”下线吗？该设备将在 10 分钟内无法重新接入节点。`,
+    confirmText: '确认下线',
+    danger: true,
+    action: async () => {
+      offliningDeviceId.value = device.id
+      try {
+        const res = await offlineSubscriptionDevice({ device_id: device.id })
+        const data = objectFromPayload(res)
+        app.showToast(data.message || '设备下线指令已提交', data.enforcement === 'panel_only' ? 'warning' : 'success')
+        await fetchSubscriptionDevices()
+      } catch (err) {
+        app.showToast(err.message || '设备下线失败', 'error')
+      } finally {
+        offliningDeviceId.value = null
+      }
+    }
+  })
 }
 
 async function fetchSessions() {
@@ -819,15 +1538,70 @@ async function fetchSessions() {
   }
 }
 
-async function handleRemoveSession(sessionId) {
-  if (!confirm('确定要强制下线该设备吗？')) return
-  try {
-    await removeActiveSession({ session_id: sessionId })
-    app.showToast('设备已下线', 'success')
-    fetchSessions()
-  } catch (err) {
-    app.showToast(err.message || '操作失败', 'error')
-  }
+function confirmRemoveSession(session) {
+  openConfirmModal({
+    title: '强制下线会话',
+    message: `确定要强制下线“${sessionDevice(session)}”的登录会话吗？`,
+    confirmText: '强制下线',
+    danger: true,
+    action: async () => {
+      removingSessionId.value = session.id
+      try {
+        await removeActiveSession({ session_id: session.id })
+        app.showToast('会话已强制下线', 'success')
+        await fetchSessions()
+      } catch (err) {
+        app.showToast(err.message || '操作失败', 'error')
+      } finally {
+        removingSessionId.value = null
+      }
+    }
+  })
+}
+
+function confirmBatchRemove(targets, title) {
+  const removable = (targets || []).filter((sess) => sess && sess.id && !isCurrentSession(sess))
+  if (removable.length === 0) return
+
+  openConfirmModal({
+    title,
+    message: `确定要一次性下线这 ${removable.length} 个登录会话吗？当前正在使用的设备不会受影响。`,
+    confirmText: `确认下线 (${removable.length})`,
+    danger: true,
+    action: async () => {
+      batchRemoving.value = true
+      batchDoneCount.value = 0
+      batchTotalCount.value = removable.length
+      let successCount = 0
+      let failCount = 0
+      const chunkSize = 3
+      try {
+        for (let i = 0; i < removable.length; i += chunkSize) {
+          const chunk = removable.slice(i, i + chunkSize)
+          const results = await Promise.allSettled(
+            chunk.map((sess) => removeActiveSession({ session_id: sess.id }))
+          )
+          results.forEach((result) => {
+            if (result.status === 'fulfilled') successCount += 1
+            else failCount += 1
+            batchDoneCount.value += 1
+          })
+        }
+        if (failCount === 0) {
+          app.showToast(`已成功清理 ${successCount} 个登录会话`, 'success')
+        } else {
+          app.showToast(`已清理 ${successCount} 个会话，${failCount} 个操作失败`, 'warning')
+        }
+        sessionFilter.value = 'all'
+        showAllSessions.value = false
+        await fetchSessions()
+      } finally {
+        batchRemoving.value = false
+        batchDoneCount.value = 0
+        batchTotalCount.value = 0
+      }
+    }
+  })
 }
 
 async function handleBindTelegram() {
@@ -836,10 +1610,13 @@ async function handleBindTelegram() {
     const res = await getTelegramBotInfo()
     const botInfo = objectFromPayload(res)
     const botUrl = botInfo.bot_url || (botInfo.username ? `https://t.me/${botInfo.username}` : '')
-    if (botUrl) window.open(botUrl, '_blank')
-    else throw new Error('未获取到 Bot 信息')
+    if (botUrl && /^https?:\/\//i.test(botUrl)) {
+      window.open(botUrl, '_blank', 'noopener,noreferrer')
+    } else {
+      throw new Error('未获取到有效的 Telegram Bot 链接')
+    }
   } catch (err) {
-    app.showToast(err.message || '获取TG绑定信息失败', 'error')
+    app.showToast(err.message || '获取 TG 绑定信息失败', 'error')
   } finally {
     bindingTg.value = false
   }
@@ -859,14 +1636,15 @@ async function updateUserSettings() {
 }
 
 async function handlePasswordChange() {
-  if (pwdTab.value === 'old') {
-    if (pwdForm.new_password !== pwdForm.confirm_password) return app.showToast('两次输入的新密码不一致', 'warning')
+  if (pwdForm.new_password.length < 8) {
+    return app.showToast('新密码长度不能少于 8 位', 'warning')
   }
-  if (pwdForm.new_password.length < 8) return app.showToast('新密码长度不能少于8位', 'warning')
-  
+  if (pwdForm.new_password !== pwdForm.confirm_password) {
+    return app.showToast('两次输入的新密码不一致', 'warning')
+  }
+
   pwdLoading.value = true
   try {
-    // Only implemented old_password for now as standard Xboard API doesn't natively expose changePassword via email code in this context
     await changePassword({
       old_password: pwdForm.old_password,
       new_password: pwdForm.new_password
@@ -875,7 +1653,6 @@ async function handlePasswordChange() {
     pwdForm.old_password = ''
     pwdForm.new_password = ''
     pwdForm.confirm_password = ''
-    pwdForm.email_code = ''
   } catch (err) {
     app.showToast(err.message || '密码修改失败', 'error')
   } finally {
@@ -890,434 +1667,1367 @@ async function handlePasswordChange() {
   flex-direction: column;
   gap: 20px;
 }
+
+/* Header */
+.profile-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.account-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 14px 8px 10px;
+  background: var(--gradient-panel);
+  border: 1px solid var(--c-border);
+  border-radius: var(--r-full);
+  box-shadow: var(--shadow-sm);
+  max-width: 100%;
+}
+.account-chip__avatar {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--gradient-primary);
+  color: #fff;
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-bold);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.account-chip__info {
+  min-width: 0;
+}
+.account-chip__name {
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-bold);
+  color: var(--c-text-1);
+  line-height: 1.25;
+}
+.account-chip__email {
+  font-size: var(--fs-xs);
+  color: var(--c-text-3);
+  line-height: 1.3;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 220px;
+}
+
+/* Shared Grids */
 .profile-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 20px;
+  align-items: stretch;
 }
-@media (max-width: 768px) {
-  .profile-grid { grid-template-columns: 1fr; }
+.profile-grid--equal > .card {
+  height: 100%;
 }
 
-.flex-col { display: flex; flex-direction: column; }
 .flex { display: flex; }
-.justify-between { justify-content: space-between; }
+.flex-1 { flex: 1; min-width: 0; }
 .items-center { align-items: center; }
-.align-start { align-items: flex-start; }
-.gap-4 { gap: 16px; }
-.gap-6 { gap: 24px; }
+.gap-2 { gap: 8px; }
 .w-full { width: 100%; }
+.m-0 { margin: 0; }
 .mt-1 { margin-top: 4px; }
-.mt-2 { margin-top: 8px; }
-.mt-4 { margin-top: 16px; }
-.mt-6 { margin-top: 24px; }
-.mt-8 { margin-top: 32px; }
-.mb-1 { margin-bottom: 4px; }
-.mb-2 { margin-bottom: 8px; }
+.mt-5 { margin-top: 20px; }
 .mb-4 { margin-bottom: 16px; }
-.mb-6 { margin-bottom: 24px; }
+.mb-5 { margin-bottom: 20px; }
 .relative { position: relative; }
 .z-10 { z-index: 10; }
-.flex-1 { flex: 1; }
 
-/* Wallet Card */
-.wallet-card, .sub-card {
+/* Row 1: Summary Cards (Wallet & Subscription) */
+.summary-card {
   position: relative;
   overflow: hidden;
-  border-radius: 12px;
+  border-radius: var(--r-lg);
 }
+.summary-card__body {
+  padding: 24px;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.summary-card__top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.summary-card__title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.summary-card__icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.summary-card__icon--wallet {
+  background: var(--c-primary-light);
+  color: var(--c-primary-hover);
+}
+.summary-card__icon--sub {
+  background: var(--c-accent-light);
+  color: var(--c-accent);
+}
+.summary-card__title {
+  font-size: var(--fs-md);
+  font-weight: var(--fw-bold);
+  color: var(--c-text-1);
+  margin: 0;
+  line-height: 1.3;
+}
+.summary-card__sub {
+  font-size: var(--fs-xs);
+  color: var(--c-text-3);
+  margin: 3px 0 0;
+}
+
 .wallet-bg {
   position: absolute;
-  top: 0; left: 0; right: 0; bottom: 0;
-  background: linear-gradient(135deg, rgba(20, 184, 166, 0.15) 0%, rgba(20, 184, 166, 0) 60%);
+  inset: 0;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--c-primary) 13%, transparent) 0%, transparent 58%);
   pointer-events: none;
 }
 .sub-bg {
   position: absolute;
-  top: 0; left: 0; right: 0; bottom: 0;
-  background: linear-gradient(135deg, rgba(45, 212, 191, 0.15) 0%, rgba(45, 212, 191, 0) 70%);
+  inset: 0;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--c-accent) 12%, transparent) 0%, transparent 58%);
   pointer-events: none;
 }
 
+.wallet-main {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
 .wallet-balance {
-  font-size: 2.2rem;
+  font-size: 2.15rem;
   font-weight: 800;
   color: var(--c-text-1);
   display: flex;
   align-items: baseline;
   gap: 4px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.15;
 }
 .wallet-balance .currency {
-  font-size: 1.2rem;
+  font-size: 1.15rem;
   font-weight: 600;
+  color: var(--c-text-2);
 }
 .wallet-stats {
-  display: flex;
-  gap: 20px;
-  text-align: right;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
 }
-.stat-item .stat-label {
-  font-size: 0.85rem;
+.wallet-stat-pill {
+  padding: 10px 14px;
+  border-radius: var(--r-md);
+  background: var(--c-bg-elevated);
+  border: 1px solid var(--c-border);
+  min-width: 104px;
+}
+.wallet-stat-pill .stat-label {
+  font-size: 11px;
   color: var(--c-text-3);
-  margin-bottom: 2px;
+  margin-bottom: 3px;
 }
-.stat-item .stat-val {
-  font-size: 1rem;
-  font-weight: 700;
+.wallet-stat-pill .stat-val {
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-bold);
   color: var(--c-text-1);
+  font-variant-numeric: tabular-nums;
 }
 .wallet-actions {
   display: flex;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: auto;
 }
 .wallet-actions .btn {
-  border-radius: 6px;
-  padding: 8px 24px;
-}
-.btn--primary {
-  background: #26c2a3;
-  color: #fff;
-  border: none;
-}
-.btn--primary:hover {
-  background: #1fa48a;
+  padding: 8px 18px;
 }
 
-/* Sub Card */
+/* Subscription Overview */
+.sub-overview {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
 .sub-title {
-  font-size: 1.6rem;
+  font-size: 1.45rem;
   font-weight: 800;
   color: var(--c-text-1);
-  margin-top: 12px;
+  line-height: 1.25;
 }
-
-/* Password Card */
-.avatar-wrap {
-  width: 64px; height: 64px;
-  border-radius: 50%;
-  overflow: hidden;
-  background: var(--c-bg-hover);
-  display: flex; align-items: center; justify-content: center;
-}
-.avatar-text { font-size: 24px; font-weight: bold; color: var(--c-primary); }
-.pwd-tabs {
+.traffic-meter {
   display: flex;
-  gap: 20px;
-  border-bottom: 1px solid var(--c-border);
-  width: 100%;
-  margin-bottom: 20px;
+  flex-direction: column;
+  gap: 8px;
 }
-.pwd-tab {
-  padding: 8px 0;
-  font-size: 0.95rem;
-  color: var(--c-text-3);
-  font-weight: 500;
-  position: relative;
-  transition: color var(--t-fast);
-}
-.pwd-tab.active {
-  color: #26c2a3;
-}
-.pwd-tab.active::after {
-  content: '';
-  position: absolute;
-  bottom: -1px;
-  left: 0; right: 0;
-  height: 2px;
-  background: #26c2a3;
-}
-.row-input {
+.traffic-meter__labels {
   display: flex;
-  flex-direction: row;
+  justify-content: space-between;
   align-items: center;
   gap: 10px;
-  margin-bottom: 16px;
+  flex-wrap: wrap;
+  font-size: var(--fs-xs);
+  color: var(--c-text-2);
+  font-variant-numeric: tabular-nums;
 }
-.row-input label {
-  width: 110px;
-  font-size: 0.95rem;
-  color: var(--c-text-1);
-  white-space: nowrap;
-  display: flex;
-  align-items: center;
-}
-.required-star {
-  color: #ef4444;
-  margin-right: 4px;
-}
-.pwd-form {
-  max-width: 480px;
-  margin: 0 auto;
-}
-.minimal-input {
-  flex: 1;
-  background: var(--c-bg-input);
-  border: 1px solid var(--c-border);
-  border-radius: 6px;
-  padding: 8px 12px;
-  font-size: 0.95rem;
-  outline: none;
+.traffic-bar {
+  height: 8px;
   width: 100%;
-  padding-right: 36px;
+  border-radius: var(--r-full);
+  background: var(--c-bg-hover);
+  overflow: hidden;
 }
-.minimal-input:focus { border-color: #26c2a3; }
-
-.input-with-icon {
-  position: relative;
-  flex: 1;
+.traffic-bar__fill {
+  height: 100%;
+  border-radius: var(--r-full);
+  background: var(--gradient-primary);
+  transition: width 0.35s ease;
+}
+.traffic-bar__fill--warning {
+  background: linear-gradient(90deg, var(--c-warning), #f97316);
+}
+.traffic-bar__fill--danger {
+  background: linear-gradient(90deg, var(--c-danger), #dc2626);
+}
+.sub-meta-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: auto;
+}
+.sub-meta-item {
+  padding: 10px 14px;
+  border-radius: var(--r-md);
+  background: var(--c-bg-elevated);
+  border: 1px solid var(--c-border);
   display: flex;
+  flex-direction: column;
+  gap: 3px;
 }
-.eye-icon {
-  position: absolute;
-  right: 12px;
-  top: 50%;
-  transform: translateY(-50%);
-  cursor: pointer;
+.sub-meta-item__label {
+  font-size: 11px;
   color: var(--c-text-3);
 }
-.eye-icon:hover { color: var(--c-text-2); }
+.traffic-pct-tag {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 6px;
+  padding: 1px 7px;
+  border-radius: var(--r-full);
+  font-size: 11px;
+  font-weight: var(--fw-bold);
+  background: var(--c-primary-light);
+  color: var(--c-primary-hover);
+}
+.traffic-pct-tag.is-warning {
+  background: rgba(245, 158, 11, 0.16);
+  color: var(--c-warning);
+}
+.traffic-pct-tag.is-danger,
+.traffic-pct-tag.is-exhausted {
+  background: rgba(239, 68, 68, 0.16);
+  color: var(--c-danger);
+}
+.sub-meta-item__value {
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+  color: var(--c-text-1);
+  font-variant-numeric: tabular-nums;
+}
+.sub-meta-item__sub {
+  font-size: 11px;
+  color: var(--c-text-3);
+  line-height: 1.3;
+}
 
-/* Sub Center Card */
+/* Row 2: Full-width Subscription Center */
+.sub-center-header {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.sub-center-header__left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.sub-center-header__left .card__title {
+  flex: none;
+}
+.sub-center-header__actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.sub-center-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 252px;
+  gap: 24px;
+  padding: 24px;
+  align-items: start;
+}
+.sub-center-main {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  min-width: 0;
+}
+
+.section-row-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+  flex-wrap: wrap;
+}
+.section-label {
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+  color: var(--c-text-1);
+}
+
 .subscribe-link-box {
   display: flex;
+  align-items: stretch;
   border: 1px solid var(--c-border);
-  border-radius: 8px;
+  border-radius: var(--r-md);
   overflow: hidden;
   background: var(--c-bg-input);
+  transition: border-color var(--t-fast), box-shadow var(--t-fast);
+}
+.subscribe-link-box:focus-within {
+  border-color: var(--c-primary);
+  box-shadow: 0 0 0 3px var(--c-primary-light);
 }
 .sub-input {
   flex: 1;
+  min-width: 0;
   border: none;
   background: transparent;
-  padding: 10px 14px;
-  font-size: 0.9rem;
-  color: var(--c-text-1);
+  padding: 11px 14px;
+  font-size: var(--fs-xs);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  color: var(--c-text-input);
   outline: none;
 }
 .copy-btn {
-  padding: 0 14px;
-  color: var(--c-text-2);
-  background: var(--c-bg-hover);
-  border-left: 1px solid var(--c-border);
-}
-.copy-btn:hover { color: var(--c-text-1); }
-.quick-import-icons {
-  display: flex;
-  gap: 12px;
-}
-.import-icon {
-  width: 48px; height: 48px;
-  border-radius: 8px;
-  display: flex; align-items: center; justify-content: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 16px;
   border: none;
-  background: var(--c-bg-hover);
-  color: var(--c-text-2);
-  padding: 8px;
+  border-left: 1px solid var(--c-border);
+  background: var(--c-bg-elevated);
+  color: var(--c-text-1);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-semibold);
   cursor: pointer;
-  transition: color var(--t-fast), background var(--t-fast), transform var(--t-fast);
+  white-space: nowrap;
+  transition: background var(--t-fast), color var(--t-fast);
 }
-.import-icon:hover {
-  background: var(--c-primary-soft);
-  color: var(--c-primary);
-  transform: translateY(-1px);
+.copy-btn:hover:not(:disabled) {
+  background: var(--c-primary-light);
+  color: var(--c-primary-hover);
 }
-.qr-wrapper {
-  width: 120px; height: 120px;
-  background: var(--c-bg-input);
-  border: 1px solid var(--c-border);
-  border-radius: 8px;
-  padding: 8px;
-  margin: 0 auto;
+.copy-btn--copied {
+  background: rgba(16, 185, 129, 0.14);
+  color: var(--c-success);
 }
-.qr-wrapper img { width: 100%; height: 100%; }
-.qr-placeholder {
-  width: 100%; height: 100%;
-  display: flex; align-items: center; justify-content: center;
-  color: var(--c-text-3); font-size: 0.85rem;
+.copy-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
-/* Modals */
-.modal-overlay {
-  position: fixed;
-  inset: 0;
-  background: rgba(0, 0, 0, 0.5);
-  backdrop-filter: blur(4px);
-  z-index: 1000;
+/* Quick Import Clients */
+.import-section {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.import-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.import-header__title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.detected-os-pill {
+  font-size: 11px;
+  font-weight: var(--fw-semibold);
+  color: var(--c-primary-hover);
+  background: var(--c-primary-light);
+  padding: 2px 8px;
+  border-radius: var(--r-full);
+}
+
+.os-tabs {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px;
+  border-radius: var(--r-full);
+  background: var(--c-bg-elevated);
+  border: 1px solid var(--c-border);
+}
+.os-tab-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: var(--r-full);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--c-text-2);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-medium);
+  cursor: pointer;
+  transition: all var(--t-fast);
+}
+.os-tab-btn:hover {
+  color: var(--c-text-1);
+}
+.os-tab-btn--active {
+  background: var(--c-bg-card);
+  color: var(--c-primary-hover);
+  border-color: color-mix(in srgb, var(--c-primary) 35%, transparent);
+  box-shadow: var(--shadow-sm);
+  font-weight: var(--fw-semibold);
+}
+.os-tab-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--c-primary);
+}
+
+.import-client-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+.import-client-card {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 10px 12px 12px;
+  border-radius: var(--r-md);
+  border: 1px solid var(--c-border);
+  background: var(--c-bg-elevated);
+  cursor: pointer;
+  transition: transform var(--t-fast), border-color var(--t-fast), background var(--t-fast), box-shadow var(--t-fast);
+  min-width: 0;
+}
+.import-client-card:hover:not(.import-client-card--disabled) {
+  transform: translateY(-2px);
+  background: var(--c-bg-card);
+  border-color: color-mix(in srgb, var(--c-primary) 55%, var(--c-border));
+  box-shadow: var(--shadow-md);
+}
+.import-client-card--disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.import-client-card__icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: var(--c-bg-card);
+  border: 1px solid var(--c-border);
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 20px;
+  flex-shrink: 0;
 }
-.modal-content {
-  background: var(--c-bg-card);
-  border-radius: var(--r-xl);
-  width: 100%;
-  max-width: 480px;
-  box-shadow: var(--shadow-lg);
-  border: 1px solid var(--c-border);
+.import-client-card__info {
+  flex: 1;
+  min-width: 0;
+}
+.import-client-card__name {
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+  color: var(--c-text-1);
+  line-height: 1.25;
+  white-space: nowrap;
   overflow: hidden;
-  animation: modalIn 0.3s ease;
+  text-overflow: ellipsis;
 }
-.recharge-modal { max-width: 520px; }
-@keyframes modalIn {
-  from { opacity: 0; transform: translateY(20px) scale(0.95); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
+.import-client-card__meta {
+  font-size: 11px;
+  color: var(--c-text-3);
+  margin-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
-.modal-header {
-  display: flex;
+.import-client-card__copy {
+  width: 28px;
+  height: 28px;
+  border-radius: var(--r-sm);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--c-text-3);
+  display: inline-flex;
   align-items: center;
-  justify-content: space-between;
-  padding: 20px 24px;
+  justify-content: center;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: background var(--t-fast), color var(--t-fast), border-color var(--t-fast);
 }
-.modal-body { padding: 24px; }
-.border-0 { border: none !important; }
-.pt-0 { padding-top: 0 !important; }
+.import-client-card__copy:hover:not(:disabled) {
+  background: var(--c-primary-light);
+  color: var(--c-primary-hover);
+  border-color: color-mix(in srgb, var(--c-primary) 30%, transparent);
+}
 
-/* Transfer / Withdraw Card styles (reused) */
-.transfer-card {
+.import-tip {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 14px;
+  border-radius: var(--r-sm);
+  background: var(--c-bg-elevated);
+  border: 1px dashed var(--c-border);
+  font-size: var(--fs-xs);
+  color: var(--c-text-3);
+  line-height: 1.5;
+}
+.import-tip__icon {
+  color: var(--c-primary);
+  margin-top: 1px;
+}
+
+/* QR Side Panel */
+.qr-panel {
+  padding: 18px;
+  border-radius: var(--r-md);
+  background: var(--c-bg-elevated);
+  border: 1px solid var(--c-border);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+.qr-panel__top {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.qr-panel__title {
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-bold);
+  color: var(--c-text-1);
+}
+.qr-select-wrap {
+  position: relative;
+}
+.qr-select {
+  appearance: none;
+  padding: 5px 26px 5px 10px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--c-border);
+  background: var(--c-bg-card);
+  color: var(--c-text-1);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-medium);
+  cursor: pointer;
+  outline: none;
+}
+.qr-select:focus {
+  border-color: var(--c-primary);
+}
+.qr-select-arrow {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--c-text-3);
+  pointer-events: none;
+}
+
+.qr-frame {
+  width: 168px;
+  height: 168px;
+  padding: 10px;
+  background: #ffffff;
+  border: 1px solid var(--c-border);
+  border-radius: var(--r-md);
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform var(--t-fast), box-shadow var(--t-fast);
+}
+.qr-frame:hover:not(:disabled) {
+  transform: scale(1.02);
+  box-shadow: var(--shadow-md);
+}
+.qr-frame:disabled {
+  cursor: default;
+}
+.qr-frame img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+.qr-placeholder {
+  font-size: var(--fs-xs);
+  color: #64748b;
+  text-align: center;
+}
+.qr-caption {
+  font-size: var(--fs-xs);
+  color: var(--c-text-3);
+  text-align: center;
+  margin: 0;
+  line-height: 1.45;
+}
+.qr-caption strong {
+  color: var(--c-text-1);
+}
+.qr-actions {
+  width: 100%;
+  display: flex;
+  gap: 8px;
+}
+
+/* Row 3: Password & Side Stack */
+.card-body-pad {
+  padding: 22px 24px;
+}
+.pwd-hint {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: var(--r-sm);
+  background: var(--c-primary-soft);
+  border: 1px solid color-mix(in srgb, var(--c-primary) 22%, transparent);
+  font-size: var(--fs-xs);
+  color: var(--c-text-2);
+  margin-bottom: 18px;
+  line-height: 1.45;
+}
+.pwd-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.input-with-icon {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.pwd-input {
+  padding-right: 42px;
+}
+.eye-btn {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 30px;
+  height: 30px;
+  border: none;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--c-text-3);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.eye-btn:hover {
   background: var(--c-bg-hover);
-  border-radius: 12px;
-  padding: 24px;
+  color: var(--c-text-1);
+}
+.pwd-submit {
+  margin-top: 6px;
+  height: 42px;
+}
+
+.settings-side-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+.notif-list {
+  display: flex;
+  flex-direction: column;
+}
+.notif-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 0;
+}
+.notif-item:first-child {
+  padding-top: 0;
+}
+.notif-item:last-child {
+  padding-bottom: 0;
+}
+.notif-item + .notif-item {
+  border-top: 1px solid var(--c-border);
+}
+.notif-item__title {
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+  color: var(--c-text-1);
+}
+.notif-item__desc {
+  font-size: var(--fs-xs);
+  color: var(--c-text-3);
+  margin-top: 3px;
+  line-height: 1.4;
+}
+
+.tg-card {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+.tg-card__body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 16px;
+}
+.tg-desc {
+  font-size: var(--fs-sm);
+  color: var(--c-text-2);
+  line-height: 1.55;
+  margin: 0;
+}
+.tg-bound-box {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: var(--r-md);
+  background: rgba(16, 185, 129, 0.1);
+  border: 1px solid rgba(16, 185, 129, 0.25);
+}
+
+/* Row 4 & 5: Tables */
+.header-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 20px;
+  padding: 0 7px;
+  margin-left: 8px;
+  border-radius: var(--r-full);
+  background: var(--c-bg-hover);
+  color: var(--c-text-2);
+  font-size: 11px;
+  font-weight: var(--fw-bold);
+  vertical-align: middle;
+}
+.table-card-body {
+  padding: 8px 16px 16px;
+}
+.table-empty {
+  text-align: center;
+  color: var(--c-text-3);
+  font-size: var(--fs-sm);
+  padding: 28px 12px;
+}
+.table { min-width: 720px; }
+.device-table { min-width: 960px; }
+.session-device {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 3px;
+}
+.session-device__name {
+  font-weight: var(--fw-semibold);
+  color: var(--c-text-1);
+}
+.session-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: var(--r-full);
+  font-size: 11px;
+  font-weight: var(--fw-semibold);
+  background: var(--c-bg-hover);
+  color: var(--c-text-3);
+}
+.session-badge--current {
+  background: var(--c-primary-light);
+  color: var(--c-primary-hover);
+}
+.session-agent {
+  font-size: var(--fs-xs);
+  color: var(--c-text-3);
+  max-width: 260px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.session-ip {
+  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, var(--font);
+  font-size: var(--fs-xs);
+  color: var(--c-text-1);
+  font-variant-numeric: tabular-nums;
+}
+.session-ip--empty {
+  font-family: var(--font);
+  color: var(--c-text-3);
+}
+.session-ip-code {
+  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+  font-size: var(--fs-xs);
+  color: var(--c-text-1);
+  background: var(--c-bg-hover);
+  padding: 1px 6px;
+  border-radius: 5px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Active Sessions Revamp */
+.sessions-header {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.sessions-header__left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.sessions-header__left .card__title {
+  flex: none;
+}
+.sessions-header__actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.sessions-body {
+  padding: 20px 24px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.current-session-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding: 16px 18px;
+  border-radius: var(--r-md);
+  background: var(--c-primary-soft);
+  border: 1px solid color-mix(in srgb, var(--c-primary) 30%, var(--c-border));
+}
+.current-session-card__left {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  flex: 1;
+}
+.current-session-card__info {
+  min-width: 0;
+}
+.current-session-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin-top: 6px;
+  font-size: var(--fs-xs);
+  color: var(--c-text-2);
+  font-variant-numeric: tabular-nums;
+}
+.meta-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.meta-chip--fresh {
+  color: var(--c-success);
+  font-weight: var(--fw-semibold);
+}
+.current-session-card__status {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 12px;
+  border-radius: var(--r-full);
+  background: rgba(16, 185, 129, 0.14);
+  color: var(--c-success);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-bold);
+  flex-shrink: 0;
+}
+.online-pulse {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--c-success);
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.24);
+}
+
+.session-icon-box {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: var(--c-bg-elevated);
+  border: 1px solid var(--c-border);
+  color: var(--c-text-2);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.session-icon-box--current {
+  width: 40px;
+  height: 40px;
+  background: var(--c-bg-card);
+  border-color: color-mix(in srgb, var(--c-primary) 35%, transparent);
+  color: var(--c-primary-hover);
+}
+.session-icon-box--legacy {
+  color: var(--c-text-3);
+  border-style: dashed;
+}
+
+.sessions-clean-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 16px;
+  border-radius: var(--r-md);
+  background: var(--c-bg-elevated);
+  border: 1px solid var(--c-border);
+  font-size: var(--fs-sm);
+  color: var(--c-text-2);
+}
+
+.sessions-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.session-filter-tabs {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px;
+  border-radius: var(--r-full);
+  background: var(--c-bg-elevated);
+  border: 1px solid var(--c-border);
+}
+.session-filter-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: var(--r-full);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--c-text-2);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-medium);
+  cursor: pointer;
+  transition: all var(--t-fast);
+}
+.session-filter-tab:hover {
+  color: var(--c-text-1);
+}
+.session-filter-tab--active {
+  background: var(--c-bg-card);
+  color: var(--c-primary-hover);
+  border-color: color-mix(in srgb, var(--c-primary) 32%, transparent);
+  box-shadow: var(--shadow-sm);
+  font-weight: var(--fw-semibold);
+}
+.tab-count {
+  font-size: 11px;
+  opacity: 0.78;
+  font-variant-numeric: tabular-nums;
+}
+.sessions-legacy-tip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--fs-xs);
+  color: var(--c-text-3);
+}
+
+.session-table {
+  min-width: 640px;
+}
+.session-cell {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.session-cell__info {
+  min-width: 0;
+}
+.session-submeta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: var(--fs-xs);
+  color: var(--c-text-3);
+  margin-top: 2px;
+}
+.meta-sep {
+  opacity: 0.5;
+}
+.session-time-col {
+  white-space: nowrap;
+  color: var(--c-text-2);
+}
+.session-activity {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.activity-rel {
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-semibold);
+  color: var(--c-text-2);
+}
+.activity-rel--fresh { color: var(--c-success); }
+.activity-rel--recent { color: var(--c-text-1); }
+.activity-rel--muted { color: var(--c-text-2); }
+.activity-rel--stale { color: var(--c-text-3); }
+.activity-abs {
+  font-size: 11px;
+  color: var(--c-text-3);
+  white-space: nowrap;
+}
+
+.sessions-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding-top: 12px;
+  border-top: 1px solid var(--c-border);
+}
+.rotate-180 {
+  transform: rotate(180deg);
+  transition: transform var(--t-fast);
+}
+.device-state {
+  display: inline-flex;
+  align-items: center;
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-bold);
+  color: var(--c-text-3);
+  margin-bottom: 2px;
+}
+.device-state::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.device-state--online { color: var(--c-success); }
+.device-state--blocked { color: var(--c-danger); }
+.device-traffic {
+  color: var(--c-text-1);
+  font-weight: var(--fw-bold);
+  font-variant-numeric: tabular-nums;
+  margin-bottom: 2px;
+}
+
+/* Modals */
+.recharge-modal { max-width: 520px; }
+.qr-zoom-modal { max-width: 480px; }
+.confirm-modal { max-width: 420px; }
+.confirm-message {
+  font-size: var(--fs-sm);
+  color: var(--c-text-2);
+  line-height: 1.65;
+  margin: 0;
+}
+
+.qr-zoom-body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+}
+.qr-zoom-frame {
+  width: 236px;
+  height: 236px;
+  padding: 12px;
+  border-radius: var(--r-md);
+  background: #ffffff;
+  border: 1px solid var(--c-border);
+  box-shadow: var(--shadow-md);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.qr-zoom-frame img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.qr-zoom-targets {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+.qr-target-pill {
+  padding: 5px 12px;
+  border-radius: var(--r-full);
+  border: 1px solid var(--c-border);
+  background: var(--c-bg-elevated);
+  color: var(--c-text-2);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-medium);
+  cursor: pointer;
+  transition: all var(--t-fast);
+}
+.qr-target-pill:hover {
+  border-color: var(--c-primary);
+  color: var(--c-text-1);
+}
+.qr-target-pill--active {
+  background: var(--c-primary-light);
+  border-color: var(--c-primary);
+  color: var(--c-primary-hover);
+  font-weight: var(--fw-semibold);
+}
+
+.transfer-card {
+  background: var(--c-bg-elevated);
+  border: 1px solid var(--c-border);
+  border-radius: var(--r-md);
+  padding: 18px 20px;
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 20px;
+  margin-bottom: 18px;
 }
 .transfer-info { display: flex; flex-direction: column; gap: 4px; }
 .transfer-info.right-align { align-items: flex-end; }
-.transfer-amount { font-size: 1.5rem; font-weight: 800; color: var(--c-text-1); }
-.transfer-amount .currency { font-size: 1rem; font-weight: 600; margin-right: 4px; }
-.transfer-label { font-size: 0.85rem; color: var(--c-text-3); }
-.transfer-icon { color: var(--c-text-1); }
+.transfer-amount { font-size: 1.4rem; font-weight: 800; color: var(--c-text-1); font-variant-numeric: tabular-nums; }
+.transfer-amount .currency { font-size: 0.95rem; font-weight: 600; margin-right: 3px; }
+.transfer-label { font-size: var(--fs-xs); color: var(--c-text-3); }
+.transfer-icon { color: var(--c-primary); }
 
 .transfer-input-wrap {
   display: flex;
   align-items: center;
   background: var(--c-bg-input);
   border: 1px solid var(--c-border);
-  border-radius: 8px;
-  padding: 0;
+  border-radius: var(--r-sm);
   overflow: hidden;
 }
+.transfer-input-wrap:focus-within {
+  border-color: var(--c-primary);
+  box-shadow: 0 0 0 3px var(--c-primary-light);
+}
 .transfer-input-wrap .prefix {
-  padding: 12px 16px;
+  padding: 11px 14px;
   color: var(--c-text-2);
-  font-size: 0.95rem;
-  background: var(--c-bg-input);
+  font-size: var(--fs-sm);
+  background: var(--c-bg-elevated);
+  border-right: 1px solid var(--c-border);
+  white-space: nowrap;
 }
 .transfer-input {
   flex: 1;
   border: none;
   outline: none;
-  padding: 12px 0;
-  font-size: 1rem;
-  color: var(--c-text-1);
+  box-shadow: none;
+  padding: 11px 12px;
+  font-size: var(--fs-base);
+  color: var(--c-text-input);
   min-width: 0;
-  background: var(--c-bg-input);
+  background: transparent;
 }
 .btn-max {
-  background: transparent;
+  background: var(--c-bg-elevated);
   border: none;
   border-left: 1px solid var(--c-border);
-  padding: 12px 16px;
+  padding: 11px 14px;
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-semibold);
+  color: var(--c-primary-hover);
   cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
 }
-.btn-max:hover { background: var(--c-bg-hover); }
-.rotate-down-left { transform: rotate(180deg); color: #fff; background: var(--c-text-1); border-radius: 50%; padding: 2px; }
+.btn-max:hover { background: var(--c-primary-light); }
 
 .withdraw-card {
-  background: var(--c-bg-hover);
-  border-radius: 12px;
-  padding: 32px 24px;
+  background: var(--c-bg-elevated);
+  border: 1px solid var(--c-border);
+  border-radius: var(--r-md);
+  padding: 24px 20px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  margin-bottom: 24px;
+  margin-bottom: 18px;
   text-align: center;
 }
 .dollar-circle {
-  width: 32px; height: 32px; background: var(--c-text-1); color: var(--c-bg-card);
-  border-radius: 50%; display: flex; align-items: center; justify-content: center;
-  font-weight: bold; font-size: 1.2rem; margin-bottom: 12px;
+  width: 36px;
+  height: 36px;
+  background: var(--gradient-primary);
+  color: #fff;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 1.05rem;
+  margin-bottom: 10px;
 }
-.withdraw-amount { font-size: 2rem; font-weight: 800; color: var(--c-text-1); margin-bottom: 12px; }
-.withdraw-amount .currency { font-size: 1.2rem; font-weight: 600; margin-right: 4px; }
-.withdraw-hint { font-size: 0.85rem; color: var(--c-text-3); }
+.withdraw-amount { font-size: 1.85rem; font-weight: 800; color: var(--c-text-1); margin-bottom: 8px; font-variant-numeric: tabular-nums; }
+.withdraw-amount .currency { font-size: 1.1rem; font-weight: 600; margin-right: 3px; }
+.withdraw-hint { font-size: var(--fs-xs); color: var(--c-text-3); }
 
-/* Recharge Presets */
 .recharge-presets {
   display: grid;
-  grid-template-columns: 1fr 1fr 1fr;
-  gap: 12px;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
 }
 .preset-item {
   position: relative;
-  border: 1px solid var(--c-border);
-  border-radius: 8px;
-  padding: 16px 0;
+  border: 1.5px solid var(--c-border);
+  border-radius: 10px;
+  padding: 14px 8px;
   text-align: center;
   cursor: pointer;
-  background: var(--c-bg-input);
+  background: var(--c-bg-elevated);
   transition: all var(--t-fast);
 }
-.preset-item:hover {
-  border-color: #26c2a3;
-}
+.preset-item:hover { border-color: var(--c-primary); }
 .preset-item.active {
-  border-color: #26c2a3;
-  background: rgba(38, 194, 163, 0.08);
+  border-color: var(--c-primary);
+  background: var(--c-primary-soft);
 }
-.preset-amount {
-  font-size: 1.25rem;
-  font-weight: 700;
-  color: var(--c-text-1);
-}
-.preset-amount .currency {
-  font-size: 0.9rem;
-  font-weight: 500;
-}
+.preset-amount { font-size: 1.15rem; font-weight: 700; color: var(--c-text-1); font-variant-numeric: tabular-nums; }
+.preset-amount .currency { font-size: 0.85rem; font-weight: 500; }
 .preset-bonus {
   position: absolute;
-  top: -8px; right: -8px;
-  background: #ff0000;
+  top: -8px;
+  right: -6px;
+  background: var(--c-danger);
   color: #fff;
-  font-size: 0.75rem;
-  font-weight: bold;
+  font-size: 0.7rem;
+  font-weight: 700;
   padding: 2px 6px;
   border-radius: 4px;
 }
 
-/* Other Utilities from Original Profile */
 .select-wrapper { position: relative; }
 .select-wrapper select { appearance: none; padding-right: 36px; }
 .select-icon { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); color: var(--c-text-3); pointer-events: none; }
-.btn--block { width: 100%; padding: 12px; font-size: 1rem; border-radius: 8px; }
+.btn--block { width: 100%; height: 44px; font-size: var(--fs-base); border-radius: var(--r-sm); }
 
-/* Table */
-.table-responsive { overflow-x: auto; }
-.table { width: 100%; border-collapse: collapse; min-width: 760px; }
-.table th, .table td { padding: 12px 16px; border-bottom: 1px solid var(--c-border); text-align: left; }
-.table th { color: var(--c-text-3); font-size: var(--fs-xs); font-weight: var(--fw-medium); }
-.table th[align="right"], .table td[align="right"] { text-align: right; }
-.table tbody tr:hover { background: var(--c-bg-hover); }
-.device-table { min-width: 1080px; }
-.device-state { display: inline-flex; align-items: center; font-size: var(--fs-xs); font-weight: var(--fw-bold); color: var(--c-text-3); }
-.device-state::before { content: ''; width: 7px; height: 7px; margin-right: 6px; border-radius: 50%; background: currentColor; }
-.device-state--online { color: var(--c-success); }
-.device-state--blocked { color: var(--c-danger); }
-.device-traffic { color: var(--c-text-1); font-weight: var(--fw-bold); }
+/* Responsive Breakpoints */
+@media (max-width: 1180px) {
+  .import-client-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
 
-/* Switch */
-.switch { position: relative; display: inline-block; width: 40px; height: 22px; flex-shrink: 0; }
-.switch input { opacity: 0; width: 0; height: 0; }
-.slider { position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: var(--c-border); transition: .3s; }
-.slider:before { position: absolute; content: ""; height: 16px; width: 16px; left: 3px; bottom: 3px; background-color: white; transition: .3s; }
-input:checked + .slider { background-color: #26c2a3; }
-input:checked + .slider:before { transform: translateX(18px); }
-.slider.round { border-radius: 22px; }
-.slider.round:before { border-radius: 50%; }
+@media (max-width: 960px) {
+  .profile-grid {
+    grid-template-columns: 1fr;
+  }
+  .sub-center-layout {
+    grid-template-columns: 1fr;
+  }
+  .qr-panel {
+    max-width: 340px;
+    width: 100%;
+    margin: 0 auto;
+  }
+}
+
+@media (max-width: 640px) {
+  .summary-card__body,
+  .sub-center-layout,
+  .card-body-pad,
+  .sessions-body {
+    padding: 18px;
+  }
+  .wallet-stats {
+    width: 100%;
+  }
+  .import-client-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .account-chip {
+    width: 100%;
+    border-radius: var(--r-md);
+  }
+  .account-chip__email {
+    max-width: none;
+  }
+}
+
+@media (max-width: 420px) {
+  .import-client-grid {
+    grid-template-columns: 1fr;
+  }
+}
 </style>

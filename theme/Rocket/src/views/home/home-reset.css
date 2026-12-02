@@ -1,0 +1,55 @@
+/*
+ * 首页按浏览器默认样式设计，而 Rocket 的全局样式（styles/base.css）会清零外边距和内边距、
+ * 改成 border-box、把图片设成块级、去掉列表符号、给链接上色。这里在首页范围内恢复浏览器默认值；
+ * 选择器只比 base.css 高一级，首页自己的样式（netboard-home.css，都带类名）仍然优先。
+ */
+.nb-home *,
+.nb-home *::before,
+.nb-home *::after {
+    box-sizing: revert;
+    margin: revert;
+    padding: revert;
+}
+
+.nb-home ul,
+.nb-home ol {
+    list-style: revert;
+}
+
+.nb-home img {
+    display: revert;
+    max-width: revert;
+}
+
+.nb-home a {
+    color: revert;
+    text-decoration: revert;
+    transition: revert;
+}
+
+:where(.nb-home) a:hover {
+    color: revert;
+    opacity: revert;
+}
+
+.nb-home a:focus-visible,
+.nb-home summary:focus-visible {
+    outline: 2px solid rgba(167, 139, 250, .7);
+    outline-offset: 2px;
+}
+
+/* 首页显示时整页底色也用深色，避免滚动到边缘时露出 Rocket 的浅色背景 */
+html.nb-home-active,
+html.nb-home-active body,
+html.nb-home-active #app {
+    background: #0b0c10;
+}
+
+/* Rocket 让 body 固定为一屏高并在里面滚动；首页改回整个文档滚动，
+   这样“回到顶部”、手机浏览器滚动时收起地址栏都和原首页一样。离开首页后恢复。 */
+html.nb-home-active body,
+html.nb-home-active #app {
+    height: auto;
+    min-height: 100%;
+    overflow: visible;
+}

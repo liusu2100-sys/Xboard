@@ -10,17 +10,79 @@
               <div class="user-avatar">
                 <span class="avatar-text">{{ avatarInitial }}</span>
               </div>
-              <h2 class="user-name">Halo, {{ displayName }}</h2>
+              <div class="user-header__meta">
+                <h2 class="user-name">Halo, {{ displayName }}</h2>
+                <span class="hero-status" :class="`hero-status--${statusTone}`">{{ statusText }}</span>
+              </div>
             </div>
-            
+
             <div class="sub-info">
-              <div class="sub-label">我的订阅</div>
-              <div class="sub-title">{{ planName }}</div>
-              
-              <div class="sub-details">
-                <div class="detail-row">到期时间: <span class="fw-bold">{{ expireDate }}</span></div>
-                <div class="detail-row">流量重置时间: <span class="fw-bold">无需重置</span></div>
-                <div class="detail-row">剩余可用流量: <span class="fw-bold">{{ formatBytes(user.trafficTotal - (user.subscription?.u || 0) - (user.subscription?.d || 0)) }}</span></div>
+              <div class="sub-title-row">
+                <div>
+                  <div class="sub-label">我的订阅</div>
+                  <div class="sub-title">{{ planName }}</div>
+                </div>
+                <router-link v-if="hasSubscription" to="/traffic" class="sub-traffic-link">
+                  <span>流量明细</span>
+                  <Icon name="arrow-up-right" :size="14" />
+                </router-link>
+              </div>
+
+              <!-- 剩余可用流量可视化 -->
+              <div class="hero-traffic-card">
+                <div class="hero-traffic-head">
+                  <div class="hero-traffic-main">
+                    <span class="hero-traffic-label">剩余可用流量</span>
+                    <div class="hero-traffic-value-row">
+                      <span class="hero-traffic-value" :class="`is-${trafficMetrics.level}`">
+                        {{ trafficMetrics.level === 'exhausted' ? '已耗尽' : trafficMetrics.remainingText }}
+                      </span>
+                      <span v-if="trafficMetrics.total > 0" class="hero-traffic-pill" :class="`is-${trafficMetrics.level}`">
+                        {{ trafficMetrics.overused ? '已超额' : `剩余 ${trafficMetrics.remainingPercent}%` }}
+                      </span>
+                    </div>
+                  </div>
+                  <div v-if="trafficMetrics.total > 0" class="hero-traffic-summary">
+                    <div class="hero-traffic-ratio">已用 <strong>{{ trafficMetrics.usedText }}</strong> / {{ trafficMetrics.totalText }}</div>
+                    <div class="hero-traffic-split">↑ {{ trafficMetrics.uploadText }} · ↓ {{ trafficMetrics.downloadText }}</div>
+                  </div>
+                </div>
+
+                <div
+                  class="hero-progress-track"
+                  role="progressbar"
+                  :aria-valuenow="trafficMetrics.total > 0 ? trafficMetrics.remainingPercent : 0"
+                  aria-valuemin="0"
+                  aria-valuemax="100"
+                  aria-label="剩余可用流量比例"
+                >
+                  <div
+                    class="hero-progress-fill"
+                    :class="`is-${trafficMetrics.level}`"
+                    :style="{ width: `${trafficMetrics.total > 0 ? trafficMetrics.remainingPercent : 0}%` }"
+                  ></div>
+                </div>
+              </div>
+
+              <!-- 到期时间 & 流量重置时间 -->
+              <div class="hero-meta-grid">
+                <div class="hero-meta-card">
+                  <div class="hero-meta-card__head">
+                    <Icon name="clock" :size="14" />
+                    <span>到期时间</span>
+                  </div>
+                  <div class="hero-meta-card__val" :class="`is-${expireInfo.status}`">{{ expireInfo.primary }}</div>
+                  <div class="hero-meta-card__sub">{{ expireInfo.secondary }}</div>
+                </div>
+
+                <div class="hero-meta-card">
+                  <div class="hero-meta-card__head">
+                    <Icon name="refresh" :size="14" />
+                    <span>流量重置时间</span>
+                  </div>
+                  <div class="hero-meta-card__val" :class="`is-${resetInfo.status}`">{{ resetInfo.primary }}</div>
+                  <div class="hero-meta-card__sub">{{ resetInfo.secondary }}</div>
+                </div>
               </div>
             </div>
           </div>
@@ -44,12 +106,12 @@
         </div>
 
         <!-- Quick Import Section -->
-        <div class="import-section card" style="padding: 24px; display: flex; justify-content: space-between; align-items: center; background: linear-gradient(135deg, #ffffff 0%, #f8fafc 100%);">
-          <div class="import-left" style="flex: 1;">
-            <h3 style="font-size: 1.25rem; font-weight: 700; color: #1e293b; margin-bottom: 8px;">一键导入配置</h3>
-            <p style="color: #64748b; font-size: 0.9rem; margin: 0;">支持 iOS, Android, macOS, Windows 全平台主流客户端一键导入</p>
+        <div class="import-section card">
+          <div class="import-left">
+            <h3 class="import-title">一键导入配置</h3>
+            <p class="import-desc">支持 iOS, Android, macOS, Windows 全平台主流客户端一键导入</p>
           </div>
-          <button class="btn btn--primary" style="padding: 12px 24px; border-radius: 12px; font-weight: 600; box-shadow: 0 4px 12px rgba(15, 118, 110, 0.2);" @click="showSubscribeModal = true">
+          <button class="btn btn--primary import-cta" @click="showSubscribeModal = true">
             导入订阅
           </button>
         </div>
@@ -163,11 +225,11 @@
           <div class="promo-graphic">
             <img src="@/assets/images/promo_gift.png" alt="Promo" class="promo-img" />
             <div class="promo-overlay">
-              <div class="promo-timer">-9754:-24:-43</div>
-              <div class="promo-price">0.00 <small>元</small></div>
-              <div class="promo-desc">EveryOne 收下这份礼物吧！</div>
+              <div class="promo-timer">{{ promoBadgeText }}</div>
+              <div class="promo-price">{{ promoAmount }} <small>元</small></div>
+              <div class="promo-desc">{{ promoTitle }}</div>
             </div>
-            <button class="btn btn--primary promo-btn" @click="$router.push('/shop')">点击领券下单</button>
+            <button class="btn btn--primary promo-btn" @click="goPromoShop">点击领券下单</button>
           </div>
         </div>
       </aside>
@@ -258,6 +320,12 @@ import { useAppStore } from '@/stores/app'
 import * as userApi from '@/api/user'
 import { copyText } from '@/utils/clipboard'
 import { listFromPayload } from '@/api/normalizers'
+import {
+  formatBytes as formatTrafficBytes,
+  getExpireInfo,
+  getResetInfo,
+  getTrafficMetrics
+} from '@/utils/subscriptionFormat'
 
 const user = useUserStore()
 const appStore = useAppStore()
@@ -335,6 +403,7 @@ const qrOptions = [
 ]
 const activeQrOption = computed(() => qrOptions.find(option => option.key === selectedQrKey.value) || qrOptions[0])
 const qrSubscribeLink = computed(() => buildQrContent(activeQrOption.value))
+const hasSubscription = computed(() => !!(user.subscribe?.plan?.name || user.info?.plan?.name || user.subscription?.plan_id))
 const planName = computed(() => user.subscribe?.plan?.name || user.info?.plan?.name || '未订阅')
 const recommendedPrimaryPeriod = computed(() => getPrimaryPeriod(recommendedPlan.value))
 const recommendedPlanTitle = computed(() => recommendedPlan.value?.name || '暂无可售套餐')
@@ -350,6 +419,31 @@ const recommendedPlanMeta = computed(() => {
   if (!recommendedPlan.value) return '暂无套餐数据'
   return `套餐流量:${formatPlanTrafficCompact(recommendedPlan.value.transfer_enable)} / 带宽速率:${formatPlanSpeed(recommendedPlan.value.speed_limit)}`
 })
+const promoTitle = computed(() => String(window.settings?.promo_title || 'EveryOne 收下这份礼物吧！').trim())
+const promoAmount = computed(() => {
+  const num = Number(window.settings?.promo_amount)
+  return Number.isFinite(num) && num >= 0 ? num.toFixed(2) : '0.00'
+})
+const promoBadgeText = computed(() => {
+  const subtitle = String(window.settings?.promo_subtitle || '').trim()
+  const endsAt = String(window.settings?.promo_ends_at || '').trim()
+  if (endsAt) {
+    const targetMs = Date.parse(endsAt.replace(' ', 'T'))
+    if (Number.isFinite(targetMs) && targetMs > Date.now()) {
+      const diffHours = Math.ceil((targetMs - Date.now()) / 3600000)
+      return diffHours >= 24 ? `剩余 ${Math.ceil(diffHours / 24)} 天` : `剩余 ${diffHours} 小时`
+    }
+  }
+  return subtitle || '限时优惠'
+})
+function goPromoShop() {
+  const coupon = String(window.settings?.promo_coupon_code || '').trim()
+  if (coupon) {
+    window.location.hash = `#/shop?coupon=${encodeURIComponent(coupon)}`
+    return
+  }
+  window.location.hash = '#/shop'
+}
 const displayName = computed(() => {
   const email = user.info?.email || ''
   return user.info?.name || (email ? email.split('@')[0] : 'User')
@@ -358,21 +452,38 @@ const avatarInitial = computed(() => {
   const source = displayName.value || user.info?.email || 'U'
   return String(source).trim().charAt(0).toUpperCase()
 })
-const expireDate = computed(() => {
-  if (!user.subscription?.expired_at) return '永久'
-  return new Date(user.subscription.expired_at * 1000).toLocaleDateString('zh-CN')
+const trafficMetrics = computed(() => getTrafficMetrics(user.subscription))
+
+const expireInfo = computed(() => getExpireInfo(user.subscription, {
+  hasSubscription: hasSubscription.value,
+  isExpired: user.isExpired,
+  daysRemaining: user.daysRemaining
+}))
+
+const resetInfo = computed(() => getResetInfo(user.subscription, {
+  hasSubscription: hasSubscription.value,
+  isExpired: user.isExpired
+}))
+
+const expireDate = computed(() => expireInfo.value.primary)
+
+const statusTone = computed(() => {
+  if (!hasSubscription.value) return 'idle'
+  if (user.isExpired) return 'danger'
+  if (user.subscription?.expired_at && user.daysRemaining <= 7) return 'warning'
+  return 'active'
 })
 
 const statusClass = computed(() => {
   if (user.isExpired) return 'status--danger'
-  if (user.daysRemaining <= 7) return 'status--warning'
+  if (user.subscription?.expired_at && user.daysRemaining <= 7) return 'status--warning'
   return 'status--active'
 })
 
 const statusText = computed(() => {
-  if (!user.info?.plan) return '未激活'
+  if (!hasSubscription.value) return '未订阅'
   if (user.isExpired) return '已过期'
-  if (user.daysRemaining <= 7) return `${user.daysRemaining}天后到期`
+  if (user.subscription?.expired_at && user.daysRemaining <= 7) return `${user.daysRemaining} 天后到期`
   return '使用中'
 })
 
@@ -601,11 +712,7 @@ async function fetchRecommendedPlan() {
 }
 
 function formatBytes(bytes) {
-  if (bytes === 0) return '0 B'
-  const k = 1024
-  const sizes = ['B', 'KB', 'MB', 'GB', 'TB']
-  const i = Math.floor(Math.log(bytes) / Math.log(k))
-  return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i]
+  return formatTrafficBytes(bytes)
 }
 
 function formatDate(ts) {
@@ -746,172 +853,392 @@ onMounted(() => {
 }
 .dash-layout {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 340px;
-  gap: 24px;
+  grid-template-columns: minmax(0, 1fr) 332px;
+  gap: 20px;
+  align-items: start;
 }
 .dash-main {
   display: flex;
   flex-direction: column;
-  gap: 24px;
+  gap: 20px;
+  min-width: 0;
 }
 
-/* Sub Hero */
+/* Official Clients */
 .official-clients {
   padding: 24px;
-  background: linear-gradient(135deg, #ffffff 0%, #f8fafc 100%);
+  background: var(--gradient-panel);
 }
 .clients-title {
-  font-size: 1.25rem;
-  font-weight: 700;
-  color: #1e293b;
-  margin-bottom: 16px;
-  margin-top: 0;
+  font-size: var(--fs-md);
+  font-weight: var(--fw-bold);
+  color: var(--c-text-1);
+  margin: 0 0 16px;
 }
 .clients-grid {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  gap: 16px;
+  gap: 14px;
 }
 .client-item {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 20px 10px;
-  background: #ffffff;
-  border-radius: 12px;
-  border: 1px solid #e2e8f0;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.02);
+  padding: 18px 12px;
+  background: var(--c-bg-elevated);
+  border-radius: var(--r-md);
+  border: 1px solid var(--c-border);
   text-decoration: none;
-  color: #334155;
-  transition: all 0.2s ease;
+  color: var(--c-text-1);
+  transition: transform var(--t-fast), border-color var(--t-fast), box-shadow var(--t-fast), background var(--t-fast);
 }
 .client-item:hover:not(.disabled) {
   transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+  background: var(--c-bg-card);
+  box-shadow: var(--shadow-md);
   border-color: var(--c-primary);
 }
 .client-item.disabled {
-  opacity: 0.6;
+  opacity: 0.55;
   cursor: not-allowed;
 }
 .client-icon {
-  width: 48px;
-  height: 48px;
-  border-radius: 50%;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
   display: flex;
   align-items: center;
   justify-content: center;
-  margin-bottom: 12px;
+  margin-bottom: 10px;
 }
 .client-icon--ios {
-  background: #eff6ff;
+  background: rgba(59, 130, 246, 0.12);
   color: #3b82f6;
 }
 .client-icon--android {
-  background: #f0fdf4;
+  background: rgba(34, 197, 94, 0.12);
   color: #22c55e;
 }
 .client-icon--macos {
-  background: #f1f5f9;
-  color: #64748b;
+  background: rgba(100, 116, 139, 0.14);
+  color: var(--c-text-2);
 }
 .client-icon--windows {
-  background: #eff6ff;
+  background: rgba(14, 165, 233, 0.12);
   color: #0ea5e9;
 }
 .client-name {
-  font-size: 0.95rem;
-  font-weight: 600;
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
 }
 @media (max-width: 640px) {
   .clients-grid {
     grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
   }
 }
 
 /* Sub Hero */
 .sub-hero {
   display: flex;
+  align-items: stretch;
   background: linear-gradient(135deg, #a7f3d0 0%, #6ee7b7 100%);
   border-radius: var(--r-xl);
-  padding: 30px;
+  padding: 26px 28px;
   gap: 24px;
   position: relative;
   overflow: hidden;
-  box-shadow: var(--shadow-sm);
+  box-shadow: var(--shadow-card);
 }
 .sub-hero__left {
   flex: 1;
-  color: #065f46;
+  min-width: 0;
+  color: #064e3b;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
 }
 .user-header {
   display: flex;
   align-items: center;
   gap: 12px;
-  margin-bottom: 24px;
+  margin-bottom: 16px;
+}
+.user-header__meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  min-width: 0;
 }
 .user-avatar {
-  width: 48px;
-  height: 48px;
+  width: 44px;
+  height: 44px;
   border-radius: 50%;
   background: #fff;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 20px;
+  font-size: 18px;
   font-weight: 800;
-  color: var(--c-primary);
+  color: #0d9488;
   overflow: hidden;
   box-shadow: var(--shadow-sm);
+  flex-shrink: 0;
 }
 .user-avatar .avatar-text {
-  font-size: 20px;
+  font-size: 18px;
   font-weight: 800;
-  color: var(--c-primary);
+  color: #0d9488;
 }
 .user-name {
-  font-size: 1.4rem;
+  font-size: 1.25rem;
   font-weight: 800;
   margin: 0;
+  line-height: 1.3;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hero-status {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: var(--r-full);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+.hero-status--active {
+  background: rgba(6, 78, 59, 0.14);
+  color: #064e3b;
+}
+.hero-status--warning {
+  background: rgba(245, 158, 11, 0.22);
+  color: #92400e;
+}
+.hero-status--danger {
+  background: rgba(239, 68, 68, 0.18);
+  color: #991b1b;
+}
+.hero-status--idle {
+  background: rgba(255, 255, 255, 0.6);
+  color: #475569;
 }
 .sub-info {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 12px;
+}
+.sub-title-row {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
 }
 .sub-label {
   font-size: var(--fs-xs);
-  opacity: 0.8;
+  opacity: 0.78;
   font-weight: 600;
 }
 .sub-title {
-  font-size: 2rem;
+  font-size: 1.65rem;
   font-weight: 800;
-  margin-bottom: 12px;
-  letter-spacing: -0.5px;
+  margin-top: 2px;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
 }
-.sub-details {
+.sub-traffic-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 11px;
+  border-radius: var(--r-full);
+  background: rgba(255, 255, 255, 0.56);
+  border: 1px solid rgba(255, 255, 255, 0.72);
+  color: #065f46;
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  text-decoration: none;
+  transition: background var(--t-fast), transform var(--t-fast);
+}
+.sub-traffic-link:hover {
+  background: rgba(255, 255, 255, 0.85);
+  color: #064e3b;
+  transform: translateY(-1px);
+}
+
+/* Hero Traffic Card */
+.hero-traffic-card {
+  background: rgba(255, 255, 255, 0.66);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.78);
+  border-radius: var(--r-md);
+  padding: 14px 16px;
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  font-size: var(--fs-sm);
+  gap: 10px;
+}
+.hero-traffic-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.hero-traffic-main {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.hero-traffic-label {
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: #047857;
+}
+.hero-traffic-value-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.hero-traffic-value {
+  font-size: 1.45rem;
+  font-weight: 800;
+  color: #064e3b;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.15;
+}
+.hero-traffic-value.is-warning {
+  color: #b45309;
+}
+.hero-traffic-value.is-danger,
+.hero-traffic-value.is-exhausted {
+  color: #dc2626;
+}
+.hero-traffic-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: var(--r-full);
+  font-size: 11px;
+  font-weight: 700;
+  background: rgba(16, 185, 129, 0.16);
+  color: #065f46;
+}
+.hero-traffic-pill.is-warning {
+  background: rgba(245, 158, 11, 0.18);
+  color: #b45309;
+}
+.hero-traffic-pill.is-danger,
+.hero-traffic-pill.is-exhausted {
+  background: rgba(239, 68, 68, 0.16);
+  color: #dc2626;
+}
+.hero-traffic-summary {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.hero-traffic-ratio {
+  font-size: var(--fs-xs);
+  color: #065f46;
+}
+.hero-traffic-ratio strong {
+  color: #064e3b;
+  font-weight: 700;
+}
+.hero-traffic-split {
+  font-size: 11px;
+  color: #047857;
   opacity: 0.85;
+  margin-top: 2px;
+}
+.hero-progress-track {
+  height: 8px;
+  width: 100%;
+  border-radius: var(--r-full);
+  background: rgba(6, 78, 59, 0.12);
+  overflow: hidden;
+}
+.hero-progress-fill {
+  height: 100%;
+  border-radius: var(--r-full);
+  background: linear-gradient(90deg, #0d9488 0%, #10b981 100%);
+  transition: width 0.35s ease;
+}
+.hero-progress-fill.is-warning {
+  background: linear-gradient(90deg, #d97706 0%, #f59e0b 100%);
+}
+.hero-progress-fill.is-danger,
+.hero-progress-fill.is-exhausted {
+  background: linear-gradient(90deg, #dc2626 0%, #ef4444 100%);
+}
+
+/* Hero Meta Grid (Expire + Traffic Reset) */
+.hero-meta-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.hero-meta-card {
+  background: rgba(255, 255, 255, 0.58);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.72);
+  border-radius: var(--r-md);
+  padding: 11px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.hero-meta-card__head {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #047857;
+}
+.hero-meta-card__val {
+  font-size: var(--fs-base);
+  font-weight: 800;
+  color: #064e3b;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.3;
+}
+.hero-meta-card__val.is-warning,
+.hero-meta-card__val.is-soon {
+  color: #b45309;
+}
+.hero-meta-card__val.is-expired {
+  color: #dc2626;
+}
+.hero-meta-card__sub {
+  font-size: 11px;
+  color: #065f46;
+  opacity: 0.85;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* Recommend Card */
 .sub-hero__right {
-  width: 300px;
+  width: 288px;
+  flex-shrink: 0;
   display: flex;
   align-items: center;
 }
 .recommend-card {
-  background: rgba(255, 255, 255, 0.9);
-  backdrop-filter: blur(10px);
+  background: var(--c-bg-card);
+  border: 1px solid rgba(255, 255, 255, 0.5);
   border-radius: var(--r-lg);
   padding: 20px;
   width: 100%;
-  box-shadow: var(--shadow-float);
+  box-shadow: var(--shadow-md);
 }
 .recommend-header {
   display: flex;
@@ -924,26 +1251,29 @@ onMounted(() => {
   color: var(--c-text-3);
   font-weight: 600;
 }
-.recommend-icon { color: #10b981; }
+.recommend-icon { color: var(--c-primary); }
 .recommend-title {
-  font-size: 1.25rem;
+  font-size: 1.15rem;
   font-weight: 800;
-  color: #10b981;
-  margin: 0 0 16px 0;
+  color: var(--c-primary-hover);
+  margin: 0 0 14px;
+  line-height: 1.35;
 }
 .recommend-price-row {
   display: flex;
   justify-content: space-between;
-  align-items: flex-end;
-  margin-bottom: 16px;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
 }
 .recommend-price-row .price {
-  font-size: 1.5rem;
+  font-size: 1.45rem;
   font-weight: 800;
   color: var(--c-text-1);
+  font-variant-numeric: tabular-nums;
 }
 .recommend-price-row .currency {
-  font-size: 1rem;
+  font-size: 0.95rem;
 }
 .recommend-footer {
   font-size: var(--fs-xs);
@@ -958,19 +1288,21 @@ onMounted(() => {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 16px;
-  margin-top: 24px;
 }
 .app-card {
   position: relative;
   border-radius: var(--r-lg);
-  padding: 24px;
+  padding: 20px;
   display: flex;
   flex-direction: column;
   text-decoration: none;
   overflow: hidden;
-  transition: transform var(--t-base);
+  transition: transform var(--t-base), box-shadow var(--t-base);
 }
-.app-card:hover { transform: translateY(-4px); }
+.app-card:hover {
+  transform: translateY(-3px);
+  box-shadow: var(--shadow-md);
+}
 .app-card--ios {
   background: linear-gradient(135deg, #c4b5fd 0%, #a78bfa 100%);
   color: #4c1d95;
@@ -985,40 +1317,44 @@ onMounted(() => {
 }
 .app-tag {
   position: absolute;
-  top: 16px; left: 16px;
-  background: rgba(255, 255, 255, 0.6);
-  padding: 2px 8px;
+  top: 14px; left: 14px;
+  background: rgba(255, 255, 255, 0.72);
+  padding: 2px 9px;
   border-radius: var(--r-full);
-  font-size: 10px;
-  font-weight: 800;
+  font-size: 11px;
+  font-weight: 700;
 }
 .app-card--ios .app-tag { color: #dc2626; }
 .app-card--windows .app-tag { color: #0284c7; }
 .app-icon-wrap {
-  text-align: center;
-  margin-top: 16px;
-  margin-bottom: 24px;
+  display: flex;
+  justify-content: center;
+  margin: 14px 0 18px;
 }
 .app-logo {
-  width: 48px; height: 48px;
-  opacity: 0.8;
+  width: 44px; height: 44px;
+  opacity: 0.85;
+}
+.app-info {
+  margin-bottom: 18px;
 }
 .app-info h3 {
-  font-size: 1.1rem;
+  font-size: 1rem;
   font-weight: 800;
-  margin: 0 0 4px 0;
+  margin: 0 0 4px;
   text-align: center;
+  line-height: 1.35;
 }
 .app-info p {
   font-size: var(--fs-xs);
-  opacity: 0.8;
+  opacity: 0.85;
   margin: 0;
   text-align: center;
 }
 .app-action {
-  margin-top: 24px;
-  padding-top: 12px;
-  border-top: 1px solid rgba(0,0,0,0.05);
+  margin-top: auto;
+  padding-top: 14px;
+  border-top: 1px solid rgba(0, 0, 0, 0.08);
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -1029,17 +1365,36 @@ onMounted(() => {
 /* Import Section */
 .import-section {
   display: flex;
-  padding: 24px;
-  gap: 32px;
-  margin-top: 24px;
-  border-radius: var(--r-xl);
+  justify-content: space-between;
+  align-items: center;
+  padding: 22px 24px;
+  gap: 20px;
+  border-radius: var(--r-lg);
+  background: var(--gradient-panel);
 }
 .import-left {
   flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
-  justify-content: center;
-  gap: 24px;
+  gap: 6px;
+}
+.import-title {
+  font-size: var(--fs-md);
+  font-weight: var(--fw-bold);
+  color: var(--c-text-1);
+  margin: 0;
+}
+.import-desc {
+  color: var(--c-text-2);
+  font-size: var(--fs-sm);
+  margin: 0;
+  line-height: 1.5;
+}
+.import-cta {
+  padding: 10px 22px;
+  border-radius: 10px;
+  flex-shrink: 0;
 }
 .import-field label, .client-icons label {
   display: block;
@@ -1126,71 +1481,77 @@ onMounted(() => {
 
 /* Invite Banner */
 .invite-banner {
-  margin-top: 24px;
-  background: linear-gradient(90deg, #f59e0b 0%, #ea580c 100%);
+  background: linear-gradient(100deg, #f59e0b 0%, #ea580c 100%);
   border-radius: var(--r-xl);
   display: flex;
   position: relative;
   overflow: hidden;
   color: #fff;
-  min-height: 200px;
+  min-height: 196px;
+  box-shadow: var(--shadow-card);
 }
 .invite-content {
-  padding: 32px;
+  padding: 28px 30px;
   flex: 1;
   position: relative;
   z-index: 2;
 }
 .invite-content h2 {
-  font-size: 1.8rem;
+  font-size: 1.65rem;
   font-weight: 800;
-  margin: 0 0 16px 0;
-  line-height: 1.2;
+  margin: 0 0 14px;
+  line-height: 1.25;
 }
 .invite-tags {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   margin-bottom: 12px;
 }
 .tag-percent {
   background: #fff;
   color: #ea580c;
-  padding: 4px 16px;
+  padding: 4px 14px;
   border-radius: var(--r-full);
-  font-size: 1.5rem;
+  font-size: 1.35rem;
   font-weight: 800;
+  font-variant-numeric: tabular-nums;
 }
-.tag-percent small { font-size: 1rem; }
+.tag-percent small { font-size: 0.9rem; }
 .tag-label {
-  background: rgba(0,0,0,0.3);
-  padding: 6px 16px;
+  background: rgba(0, 0, 0, 0.25);
+  padding: 5px 14px;
   border-radius: var(--r-full);
-  font-size: var(--fs-sm);
+  font-size: var(--fs-xs);
   font-weight: 600;
 }
 .invite-content p {
   font-size: var(--fs-sm);
-  opacity: 0.9;
-  margin: 0 0 20px 0;
+  opacity: 0.92;
+  margin: 0 0 18px;
 }
 .invite-btn {
   background: #451a03;
   color: #fff;
   border: none;
-  padding: 0 24px;
+  height: 40px;
+  padding: 0 22px;
+  border-radius: 10px;
+  box-shadow: 0 6px 16px rgba(69, 26, 3, 0.24);
 }
 .invite-btn:hover {
   background: #78350f;
-  box-shadow: var(--shadow-glow);
+  color: #fff;
+  box-shadow: 0 8px 20px rgba(69, 26, 3, 0.32);
 }
 .invite-image {
   position: absolute;
-  right: -20px;
-  bottom: -20px;
-  width: 320px;
-  height: 240px;
+  right: -12px;
+  bottom: -16px;
+  width: 280px;
+  height: 220px;
   z-index: 1;
+  pointer-events: none;
 }
 .invite-image img {
   width: 100%;
@@ -1202,16 +1563,23 @@ onMounted(() => {
 .dash-sidebar {
   display: flex;
   flex-direction: column;
+  position: sticky;
+  top: calc(var(--topbar-h, 68px) + 20px);
 }
 .promo-card {
-  padding: 24px;
+  padding: 22px;
   border-radius: var(--r-xl);
 }
 .promo-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 20px;
+  margin-bottom: 16px;
+}
+.promo-header h3 {
+  margin: 0;
+  font-size: var(--fs-md);
+  color: var(--c-text-1);
 }
 .promo-graphic {
   position: relative;
@@ -1220,55 +1588,71 @@ onMounted(() => {
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 20px;
-  background: radial-gradient(circle at center, #fbcfe8 0%, #fce7f3 100%);
+  padding: 22px 18px 20px;
+  background: linear-gradient(160deg, #fda4af 0%, #f43f5e 100%);
 }
 .promo-img {
   width: 100%;
-  max-width: 200px;
+  max-width: 172px;
   height: auto;
-  margin-bottom: 20px;
+  margin-bottom: 14px;
   position: relative;
   z-index: 1;
-  filter: drop-shadow(0 10px 20px rgba(244, 63, 94, 0.4));
+  filter: drop-shadow(0 10px 20px rgba(190, 18, 60, 0.35));
 }
 .promo-overlay {
   text-align: center;
   position: relative;
   z-index: 2;
-  margin-bottom: 20px;
+  margin-bottom: 18px;
 }
 .promo-timer {
-  font-size: 1.5rem;
-  font-weight: 800;
+  display: inline-block;
+  font-size: var(--fs-xs);
+  font-weight: 700;
   color: #fff;
-  text-shadow: 0 2px 4px rgba(225, 29, 72, 0.5);
-  margin-bottom: 8px;
+  background: rgba(255, 255, 255, 0.22);
+  padding: 4px 12px;
+  border-radius: var(--r-full);
+  margin-bottom: 10px;
+  letter-spacing: 0.03em;
 }
 .promo-price {
-  font-size: 3rem;
+  font-size: 2.5rem;
   font-weight: 800;
   color: #fff;
-  text-shadow: 0 2px 8px rgba(225, 29, 72, 0.6);
-  line-height: 1;
+  text-shadow: 0 2px 10px rgba(190, 18, 60, 0.4);
+  line-height: 1.05;
   margin-bottom: 8px;
+  font-variant-numeric: tabular-nums;
+}
+.promo-price small {
+  font-size: 1.1rem;
+  font-weight: 700;
 }
 .promo-desc {
   font-size: var(--fs-sm);
-  color: #fff;
+  color: rgba(255, 255, 255, 0.94);
   font-weight: 600;
+  line-height: 1.4;
 }
 .promo-btn {
-  background: linear-gradient(90deg, #f43f5e 0%, #e11d48 100%);
-  color: #fff;
+  background: #fff;
+  color: #e11d48;
   border: none;
   width: 100%;
   border-radius: var(--r-full);
-  height: 44px;
-  font-size: var(--fs-md);
+  height: 42px;
+  font-size: var(--fs-sm);
+  font-weight: 700;
   position: relative;
   z-index: 2;
-  box-shadow: 0 8px 16px rgba(225, 29, 72, 0.3);
+  box-shadow: 0 8px 18px rgba(136, 19, 55, 0.22);
+}
+.promo-btn:hover:not(:disabled) {
+  background: #fff5f7;
+  color: #be123c;
+  box-shadow: 0 10px 22px rgba(136, 19, 55, 0.3);
 }
 
 /* Notice Bell Button */
@@ -1314,7 +1698,7 @@ onMounted(() => {
   width: 400px;
   max-width: 100vw;
   background: var(--c-bg-base);
-  box-shadow: var(--shadow-xl);
+  box-shadow: var(--shadow-lg);
   z-index: 1001;
   transform: translateX(100%);
   transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
@@ -1367,8 +1751,8 @@ onMounted(() => {
   padding: 40px 0;
 }
 .notice-item {
-  background: var(--c-surface);
-  border-radius: var(--r-lg);
+  background: var(--c-bg-card);
+  border-radius: var(--r-md);
   padding: 16px;
   border: 1px solid var(--c-border);
 }
@@ -1423,11 +1807,20 @@ onMounted(() => {
 
 @media (max-width: 1080px) {
   .dash-layout { grid-template-columns: 1fr; }
+  .dash-sidebar { position: static; }
   .app-tutorials { grid-template-columns: 1fr; }
-  .import-section { flex-direction: column; }
-  .import-right { border-left: none; border-top: 1px dashed var(--c-border); padding-left: 0; padding-top: 24px; }
-  .sub-hero { flex-direction: column; }
+  .import-section { flex-direction: column; align-items: stretch; }
+  .import-cta { width: 100%; }
+  .sub-hero { flex-direction: column; padding: 22px 20px; }
   .sub-hero__right { width: 100%; }
+}
+@media (max-width: 640px) {
+  .invite-content { padding: 22px 20px; }
+  .invite-image { width: 180px; height: 150px; opacity: 0.32; }
+  .hero-traffic-summary { text-align: left; }
+}
+@media (max-width: 480px) {
+  .hero-meta-grid { grid-template-columns: 1fr; }
 }
 
 /* QR Modal Styles */
@@ -1439,14 +1832,15 @@ onMounted(() => {
   align-items: center;
   justify-content: center;
   padding: 20px;
-  background: rgba(15, 23, 42, 0.45);
+  background: rgba(15, 23, 42, 0.52);
   backdrop-filter: blur(8px);
 }
 .qr-modal {
   width: min(460px, 100%);
-  background: #fff;
-  border-radius: 16px;
-  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+  background: var(--c-bg-card);
+  border: 1px solid var(--c-border);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-lg);
   overflow: hidden;
 }
 .qr-modal__header {
@@ -1454,19 +1848,19 @@ onMounted(() => {
   align-items: flex-start;
   justify-content: space-between;
   gap: 16px;
-  padding: 20px 24px 16px;
-  border-bottom: 1px solid #f1f5f9;
+  padding: 18px 24px 16px;
+  border-bottom: 1px solid var(--c-border);
 }
 .qr-modal__header h3 {
   margin: 0 0 4px;
-  color: #1e293b;
-  font-size: 1.125rem;
+  color: var(--c-text-1);
+  font-size: var(--fs-md);
   font-weight: 700;
 }
 .qr-modal__header p {
   margin: 0;
-  color: #64748b;
-  font-size: 0.875rem;
+  color: var(--c-text-3);
+  font-size: var(--fs-xs);
 }
 .qr-modal__close {
   width: 32px;
@@ -1474,7 +1868,7 @@ onMounted(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #64748b;
+  color: var(--c-text-3);
   border-radius: 8px;
   background: transparent;
   border: none;
@@ -1482,24 +1876,24 @@ onMounted(() => {
   transition: all 0.2s;
 }
 .qr-modal__close:hover {
-  color: #0f172a;
-  background: #f1f5f9;
+  color: var(--c-text-1);
+  background: var(--c-bg-hover);
 }
 .qr-modal__body {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 16px;
-  padding: 24px;
+  padding: 22px 24px;
 }
 .qr-modal__code {
-  width: 280px;
-  height: 280px;
+  width: 260px;
+  height: 260px;
   padding: 12px;
   box-sizing: border-box;
   background: #fff;
   border-radius: 12px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid var(--c-border);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1511,7 +1905,7 @@ onMounted(() => {
   image-rendering: pixelated;
 }
 .qr-modal__empty {
-  color: #94a3b8;
+  color: #64748b;
   font-size: 0.875rem;
 }
 .qr-modal__targets {
@@ -1525,21 +1919,21 @@ onMounted(() => {
   height: 32px;
   padding: 0 12px;
   border-radius: 999px;
-  border: 1px solid #e2e8f0;
-  background: #fff;
-  color: #475569;
+  border: 1px solid var(--c-border);
+  background: var(--c-bg-elevated);
+  color: var(--c-text-2);
   font-size: 0.8125rem;
   font-weight: 600;
   cursor: pointer;
   transition: all 0.2s;
 }
 .qr-target:hover {
-  border-color: #0f766e;
-  color: #0f766e;
+  border-color: var(--c-primary);
+  color: var(--c-primary);
 }
 .qr-target--active {
-  border-color: #0f766e;
-  background: #0f766e;
+  border-color: var(--c-primary);
+  background: var(--c-primary);
   color: #fff;
 }
 .qr-target--active:hover {
@@ -1548,8 +1942,9 @@ onMounted(() => {
 .qr-modal__actions {
   display: flex;
   justify-content: flex-end;
-  gap: 12px;
-  padding: 16px 24px 20px;
-  border-top: 1px solid #f1f5f9;
+  gap: 10px;
+  padding: 16px 24px 18px;
+  border-top: 1px solid var(--c-border);
+  background: var(--c-bg-elevated);
 }
 </style>

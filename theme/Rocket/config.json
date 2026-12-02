@@ -1,7 +1,7 @@
 {
   "name": "Rocket",
   "description": "参考 AirRocket 登录后台风格的暗色网络面板主题",
-  "version": "1.1.0",
+  "version": "1.3.0",
   "images": "",
   "configs": [
     {
@@ -29,6 +29,150 @@
       "field_name": "home_slogan",
       "field_type": "input",
       "default_value": "无限制畅享全球网络加速"
+    },
+    {
+      "label": "未登录访问网站时显示",
+      "placeholder": "没登录的人打开网站时先看到哪个页面",
+      "field_name": "guest_entry",
+      "field_type": "select",
+      "select_options": {
+        "home": "宣传首页",
+        "login": "登录页"
+      },
+      "default_value": "home"
+    },
+    {
+      "label": "首页副标题",
+      "placeholder": "首页大标题下面的一段话，留空时用系统设置里的站点描述",
+      "field_name": "hero_subtitle",
+      "field_type": "textarea",
+      "default_value": "多线路智能分流，流媒体与 AI 服务一键解锁，一份订阅覆盖手机、电脑和平板。"
+    },
+    {
+      "label": "首页公告（选填）",
+      "placeholder": "显示在首页大标题上方，留空则不显示",
+      "field_name": "announcement",
+      "field_type": "input",
+      "default_value": ""
+    },
+    {
+      "label": "首页公告链接（选填）",
+      "placeholder": "例如 /#/knowledge 或 https://…",
+      "field_name": "announcement_url",
+      "field_type": "input",
+      "default_value": ""
+    },
+    {
+      "label": "首页数据亮点",
+      "placeholder": "每行一条：数值|说明。数值里可写 {countries}（节点国家数）、{clients}（客户端数）",
+      "field_name": "stats",
+      "field_type": "textarea",
+      "default_value": "{countries}+|覆盖国家与地区\n99.9%|服务可用性\n{clients}|主流客户端支持\n7×24|工单响应"
+    },
+    {
+      "label": "首页节点国家",
+      "placeholder": "每行一条：国家代码|名称|标签，例如 hk|中国香港|低延迟。留空则不显示这一栏",
+      "field_name": "countries",
+      "field_type": "textarea",
+      "default_value": "hk|中国香港|低延迟\njp|日本|流媒体\nsg|新加坡|稳定\nus|美国|AI 加速\ntw|中国台湾|中转\nkr|韩国|高速\nde|德国|欧盟\ngb|英国|备用"
+    },
+    {
+      "label": "首页产品优势",
+      "placeholder": "每行一条：标题|说明。留空则不显示这一栏",
+      "field_name": "features",
+      "field_type": "textarea",
+      "default_value": "高速稳定线路|多线路智能分流，晚高峰同样流畅，订阅自动同步最新节点。\n流媒体与 AI 解锁|常用流媒体、ChatGPT 等 AI 服务按地区优化，打开即用。\n隐私加密传输|全程加密传输，不记录访问内容，订阅链接可随时重置。\n多设备同时在线|一份订阅覆盖手机、电脑和平板，按套餐灵活分配设备数。\n用量清晰可查|用户中心实时查看流量、到期时间与设备状态，续费一键完成。\n专人工单支持|遇到问题提交工单即可，常见问题另有图文教程可查。"
+    },
+    {
+      "label": "首页客户端",
+      "placeholder": "每行一条：平台|名称|说明|下载链接|教程链接|角标。平台填 ios、android、windows、mac、linux；链接和角标可以留空",
+      "field_name": "clients",
+      "field_type": "textarea",
+      "default_value": "ios|Shadowrocket|适用于 iPhone / iPad，支持扫码或订阅链接导入。|https://apps.apple.com/app/shadowrocket/id932747118|/#/knowledge|热门\nwindows|Clash Verge Rev|适用于 Windows 桌面端，适合长期稳定使用。|https://github.com/clash-verge-rev/clash-verge-rev/releases|/#/knowledge|推荐\nandroid|Clash Meta|适用于主流安卓设备，支持订阅链接导入。|https://github.com/MetaCubeX/ClashMetaForAndroid/releases|/#/knowledge|\nmac|Clash Verge Rev|适用于 Intel / Apple Silicon Mac 设备。|https://github.com/clash-verge-rev/clash-verge-rev/releases|/#/knowledge|"
+    },
+    {
+      "label": "首页解锁应用",
+      "placeholder": "用逗号或换行分隔",
+      "field_name": "apps",
+      "field_type": "textarea",
+      "default_value": "ChatGPT, Netflix, YouTube, Disney+, Telegram, Spotify, TikTok, GitHub, X, Instagram"
+    },
+    {
+      "label": "首页套餐区说明",
+      "placeholder": "套餐定价标题下面的一句话",
+      "field_name": "plans_note",
+      "field_type": "input",
+      "default_value": "按需选择套餐，支付成功后立即开通"
+    },
+    {
+      "label": "首页货币符号",
+      "placeholder": "套餐价格前面的符号",
+      "field_name": "currency_symbol",
+      "field_type": "input",
+      "default_value": "¥"
+    },
+    {
+      "label": "首页常见问题",
+      "placeholder": "每行一条：问题|回答。留空则不显示这一栏",
+      "field_name": "faqs",
+      "field_type": "textarea",
+      "default_value": "购买后多久可以使用？|支付成功后订阅立即开通，在用户中心复制订阅链接或扫码导入客户端即可使用。\n支持哪些设备和客户端？|支持 iOS、Android、Windows、macOS 等主流平台，页面上方提供各平台推荐客户端的下载入口。\n订阅链接泄露了怎么办？|在用户中心重置订阅链接，旧链接会立即失效，再把新链接导入客户端即可。\n套餐到期后如何续费？|在用户中心续费当前套餐即可延长有效期，订阅链接保持不变。\n遇到连接问题如何获得帮助？|先尝试在客户端更新订阅并切换节点；仍无法解决时在用户中心提交工单，我们会尽快处理。"
+    },
+    {
+      "label": "首页服务区标题",
+      "placeholder": "首页底部服务支持区的标题",
+      "field_name": "service_title",
+      "field_type": "input",
+      "default_value": "7×24 小时服务响应"
+    },
+    {
+      "label": "首页服务区说明",
+      "placeholder": "首页底部服务支持区的说明",
+      "field_name": "service_description",
+      "field_type": "textarea",
+      "default_value": "遇到任何问题都可以在用户中心提交工单，我们会尽快回复。"
+    },
+    {
+      "label": "首页服务按钮文字",
+      "placeholder": "例如 提交工单、联系客服",
+      "field_name": "service_link_label",
+      "field_type": "input",
+      "default_value": "提交工单"
+    },
+    {
+      "label": "首页服务按钮链接",
+      "placeholder": "例如 /#/ticket、https://t.me/…",
+      "field_name": "service_link_url",
+      "field_type": "input",
+      "default_value": "/#/ticket"
+    },
+    {
+      "label": "首页各区块标题",
+      "placeholder": "每行一条：区块标识|小标题|大标题|说明。支持 {brand}（站点名）、{countries}（国家数）、{clients}（客户端数）；留空项使用默认文字",
+      "field_name": "home_sections",
+      "field_type": "textarea",
+      "default_value": "nodes|全球网络|全球分布式边缘网络|高速节点已覆盖全球 {countries}+ 个国家与地区。\nfeatures|为什么选择 {brand}|把复杂留给我们，把流畅留给你|从线路到售后，每一个环节都为日常稳定使用而设计。\nclients|全平台客户端|全终端极速体验|为您的每一个设备提供原生且流畅的支持，订阅链接一键导入。\nsteps|快速上手|三步开始使用|无需复杂配置，几分钟即可连接全球网络。\napps|流媒体全解锁|全球APP无限制自由访问|覆盖全球视频网站，全部解锁，ChatGPT，Telegram、Youtube 等全球 App 无限制随时随地自由访问\nplans|套餐定价|简单透明的套餐定价|\nsecurity|隐私安全|隐私保护，全程加密|流量经加密隧道与中转节点转发，访问全球服务的同时守护你的每一次连接。\nfaq|常见问题|你可能想知道|没有找到答案？登录用户中心提交工单，我们会尽快回复。\nservice|服务支持||"
+    },
+    {
+      "label": "首页使用步骤",
+      "placeholder": "每行一条（共 3 步）：标题|说明。留空时使用默认文字；关闭注册时第 1 步自动切为登录引导",
+      "field_name": "home_steps",
+      "field_type": "textarea",
+      "default_value": "注册账号|使用邮箱注册账号，所有订阅和订单都在用户中心统一管理。\n选择套餐|按流量、设备数和使用周期选择合适的套餐，支付成功后立即开通。\n一键导入|复制订阅链接或扫码导入客户端，选择节点即可畅连全球。"
+    },
+    {
+      "label": "首页隐私流程图",
+      "placeholder": "每行一条（共 5 步）：标题|说明。支持 {countries}（国家数）、{apps}（前3个解锁应用）；留空项使用默认文字",
+      "field_name": "home_security_flow",
+      "field_type": "textarea",
+      "default_value": "您的设备|手机 · 电脑 · 平板\n高速中转|智能选择最优入口\n隧道加密|全程加密不可窥探\n全球节点|{countries}+ 国家与地区\n全球服务|{apps}"
+    },
+    {
+      "label": "首页角标与页脚文案",
+      "placeholder": "每行一条：标识|文字。支持 hero_kicker（默认角标）、globe_title（地球卡片标题）、globe_status（地球卡片状态）、footer_copyright（页脚版权，支持 {year} {brand}）",
+      "field_name": "home_misc_texts",
+      "field_type": "textarea",
+      "default_value": "hero_kicker|新一代全平台互联\nglobe_title|{countries}+ 国家与地区\nglobe_status|全球节点实时在线\nfooter_copyright|© {year} {brand}. 保留所有权利。"
     },
     {
       "label": "活动弹窗",

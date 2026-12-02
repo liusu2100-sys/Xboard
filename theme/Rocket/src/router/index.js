@@ -1,5 +1,6 @@
 import { createRouter, createWebHashHistory } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
+import { guestEntry } from '@/views/home/guestEntry.js'
 
 const routes = [
   {
@@ -57,7 +58,12 @@ const router = createRouter({
 router.beforeEach((to, from, next) => {
   const auth = useAuthStore()
   if (to.meta.auth && !auth.isLoggedIn) {
-    next({ name: 'Login', query: { redirect: to.fullPath } })
+    // 未登录打开网站根地址：按主题设置「未登录访问网站时显示」进宣传首页或登录页
+    if (to.redirectedFrom?.path === '/' && guestEntry() === 'home') {
+      next({ name: 'Home' })
+    } else {
+      next({ name: 'Login', query: { redirect: to.fullPath } })
+    }
   } else if (to.meta.guest && auth.isLoggedIn) {
     next({ name: 'Dashboard' })
   } else {

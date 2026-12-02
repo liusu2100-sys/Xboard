@@ -46,7 +46,7 @@
       </div>
 
       <!-- Invite Codes Management -->
-      <div class="card codes-card mt-4 anim-fade-up" style="animation-delay: 0.1s">
+      <div class="card codes-card anim-fade-up" style="animation-delay: 0.1s">
         <div class="card-header-flex">
           <h3 class="card-title">邀请码管理</h3>
           <button class="btn btn--primary btn--sm" @click="handleCreateCode" :disabled="creating">
@@ -77,7 +77,7 @@
       </div>
 
       <!-- Commission Records -->
-      <div class="card records-card mt-4 anim-fade-up" style="animation-delay: 0.2s">
+      <div class="card records-card anim-fade-up" style="animation-delay: 0.2s">
         <div class="card-header-flex">
           <h3 class="card-title">佣金记录</h3>
         </div>
@@ -349,34 +349,17 @@ onMounted(() => {
   gap: 20px;
 }
 
-/* Loading State */
-.loading-state {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  height: 200px;
-  color: #64748b;
-  gap: 16px;
-}
-
-/* Card General */
-.card {
-  background: #ffffff;
-  border-radius: 12px;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.03);
-  padding: 24px;
-}
 .card-header-flex {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 24px;
+  gap: 12px;
+  margin-bottom: 18px;
 }
 .card-title {
-  font-size: 1.1rem;
-  font-weight: 700;
-  color: #1e293b;
+  font-size: var(--fs-md);
+  font-weight: var(--fw-bold);
+  color: var(--c-text-1);
   margin: 0;
 }
 
@@ -384,141 +367,150 @@ onMounted(() => {
 .commission-card {
   display: flex;
   flex-direction: column;
-  gap: 32px;
+  gap: 24px;
 }
 .commission-header {
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 16px;
 }
 .commission-balance .title {
-  font-size: 1.1rem;
-  font-weight: 700;
-  color: #1e293b;
-  margin: 0 0 12px 0;
+  font-size: var(--fs-md);
+  font-weight: var(--fw-bold);
+  color: var(--c-text-1);
+  margin: 0 0 10px;
 }
 .commission-balance .amount {
-  font-size: 2.5rem;
+  font-size: 2.25rem;
   font-weight: 800;
-  color: #1e293b;
-  line-height: 1;
-  margin-bottom: 8px;
+  color: var(--c-text-1);
+  line-height: 1.1;
+  margin-bottom: 6px;
+  font-variant-numeric: tabular-nums;
 }
 .commission-balance .amount .currency {
-  font-size: 1.25rem;
+  font-size: 1.15rem;
   font-weight: 600;
   margin-right: 4px;
 }
 .commission-balance .subtitle {
-  font-size: 0.9rem;
-  color: #94a3b8;
+  font-size: var(--fs-xs);
+  color: var(--c-text-3);
 }
 .commission-actions {
   display: flex;
-  gap: 12px;
-}
-.btn--outline {
-  background: #ffffff;
-  border: 1px solid #e2e8f0;
-  color: #475569;
-  border-radius: 6px;
-  padding: 8px 16px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: all 0.2s;
-}
-.btn--outline:hover:not(:disabled) {
-  background: #f8fafc;
-  border-color: #cbd5e1;
-  color: #1e293b;
+  gap: 10px;
 }
 
 .commission-stats {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  gap: 20px;
+  gap: 14px;
 }
 .stat-item {
   display: flex;
   flex-direction: column;
   align-items: center;
   text-align: center;
-  gap: 8px;
+  gap: 6px;
+  padding: 16px 12px;
+  border-radius: var(--r-md);
+  background: var(--c-bg-elevated);
+  border: 1px solid var(--c-border);
 }
 .stat-val {
-  font-size: 1.15rem;
-  font-weight: 700;
-  color: #1e293b;
+  font-size: 1.2rem;
+  font-weight: 800;
+  color: var(--c-text-1);
+  font-variant-numeric: tabular-nums;
 }
 .stat-val .currency, .stat-val .percent {
-  font-size: 0.9rem;
-  font-weight: 500;
+  font-size: 0.85rem;
+  font-weight: 600;
 }
 .stat-val .currency { margin-right: 2px; }
 .stat-val .percent { margin-left: 2px; }
 .stat-lbl {
-  font-size: 0.85rem;
-  color: #64748b;
+  font-size: var(--fs-xs);
+  color: var(--c-text-3);
 }
 
 /* Codes Card */
 .codes-list {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  margin-bottom: 24px;
+  gap: 10px;
+  margin-bottom: 16px;
 }
 .code-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 16px 20px;
-  background: #f8fafc;
-  border: 1px solid #f1f5f9;
-  border-radius: 8px;
+  gap: 16px;
+  padding: 13px 16px;
+  background: var(--c-bg-elevated);
+  border: 1px solid var(--c-border);
+  border-radius: 10px;
 }
 .code-label {
-  font-size: 0.95rem;
-  font-weight: 500;
-  color: #475569;
-  min-width: 140px;
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+  color: var(--c-text-1);
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 .code-link-wrap {
   flex: 1;
+  min-width: 0;
   display: flex;
   align-items: center;
   gap: 8px;
-  color: #64748b;
-  font-size: 0.95rem;
-  margin: 0 20px;
+  color: var(--c-text-2);
+  font-size: var(--fs-sm);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.code-link {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.code-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
 .code-actions .icon-btn {
-  background: none;
-  border: none;
-  color: #64748b;
+  background: var(--c-bg-card);
+  border: 1px solid var(--c-border);
+  color: var(--c-text-2);
   cursor: pointer;
-  padding: 8px;
-  border-radius: 6px;
-  transition: all 0.2s;
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  transition: all var(--t-fast);
   display: flex;
   align-items: center;
   justify-content: center;
 }
 .code-actions .icon-btn:hover {
-  background: #e2e8f0;
-  color: #1e293b;
+  background: var(--c-primary-light);
+  border-color: var(--c-primary);
+  color: var(--c-primary-hover);
 }
 .codes-footer-hint {
-  font-size: 0.85rem;
-  color: #94a3b8;
+  font-size: var(--fs-xs);
+  color: var(--c-text-3);
 }
 
 /* Records Card */
 .records-table-wrap {
   overflow-x: auto;
+  margin: 0 -24px -24px;
+  border-top: 1px solid var(--c-border);
 }
 .records-table {
   width: 100%;
@@ -526,21 +518,23 @@ onMounted(() => {
   text-align: left;
 }
 .records-table th {
-  padding: 16px 20px;
-  background: #f8fafc;
-  font-weight: 600;
-  font-size: 0.9rem;
-  color: #1e293b;
-  border-bottom: 1px solid #e2e8f0;
+  padding: 13px 24px;
+  background: var(--c-bg-elevated);
+  font-weight: var(--fw-semibold);
+  font-size: var(--fs-xs);
+  color: var(--c-text-3);
+  border-bottom: 1px solid var(--c-border);
+  white-space: nowrap;
 }
 .records-table td {
-  padding: 16px 20px;
-  font-size: 0.95rem;
-  color: #475569;
-  border-bottom: 1px solid #f1f5f9;
+  padding: 14px 24px;
+  font-size: var(--fs-sm);
+  color: var(--c-text-2);
+  border-bottom: 1px solid var(--c-border);
+  font-variant-numeric: tabular-nums;
 }
 .records-table tbody tr:hover td {
-  background: #f8fafc;
+  background: color-mix(in srgb, var(--c-primary) 5%, transparent);
 }
 .records-table tbody tr:last-child td {
   border-bottom: none;
@@ -550,168 +544,123 @@ onMounted(() => {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 60px 0;
-  color: #94a3b8;
-  gap: 16px;
+  padding: 48px 20px;
+  color: var(--c-text-3);
+  gap: 12px;
 }
 .empty-icon {
-  opacity: 0.5;
+  opacity: 0.45;
 }
 
-/* Utilities */
-.text-danger { color: #ef4444; }
-.py-4 { padding-top: 24px; padding-bottom: 24px; }
-
-/* Modal */
-.modal-overlay {
-  position: fixed; inset: 0; background: rgba(0,0,0,0.5); backdrop-filter: blur(4px);
-  z-index: 1000; display: flex; align-items: center; justify-content: center; padding: 20px;
-}
-.modal-content {
-  background: var(--c-bg-card, #fff); border-radius: 12px; width: 100%; max-width: 420px;
-  box-shadow: 0 10px 40px rgba(0,0,0,0.1); overflow: hidden;
-  animation: modalIn 0.3s ease;
-}
-@keyframes modalIn {
-  from { opacity: 0; transform: translateY(20px) scale(0.95); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
-}
-.modal-header {
-  display: flex; align-items: center; justify-content: space-between; padding: 20px 24px;
-  border-bottom: 1px solid #e2e8f0;
-}
-.modal-header h3 { font-size: 1.1rem; font-weight: 700; color: #1e293b; margin: 0; }
-.close-btn { background: none; border: none; cursor: pointer; color: #64748b; transition: color 0.2s; padding: 4px; }
-.close-btn:hover { color: #1e293b; }
-.modal-body { padding: 24px; }
-.form-group { margin-bottom: 16px; }
-.form-label { display: block; font-size: 0.9rem; color: #475569; margin-bottom: 8px; }
-.input-with-currency { position: relative; display: flex; align-items: center; }
-.currency-symbol { position: absolute; left: 16px; color: #475569; font-weight: 600; }
-.custom-input { padding-left: 36px; padding-right: 60px; width: 100%; }
-.inside-btn { position: absolute; right: 8px; }
-.form-input {
-  width: 100%; padding: 12px 16px; background: #f8fafc;
-  border: 1px solid #e2e8f0; border-radius: 6px; color: #1e293b; outline: none;
-  font-size: 0.95rem; transition: all 0.2s;
-}
-.form-input:focus { border-color: #10b981; background: #fff; }
-.btn {
-  display: inline-flex; align-items: center; justify-content: center;
-  border: none; border-radius: 6px; font-weight: 500; cursor: pointer; transition: all 0.2s;
-}
-.btn--block { width: 100%; padding: 12px; font-size: 1rem; border-radius: 8px; }
-.btn--primary { background: #26c2a3; color: #fff; padding: 10px 20px; }
-.btn--primary:hover:not(:disabled) { background: #1fa48a; }
-.btn--secondary { background: #e2e8f0; color: #475569; padding: 10px 20px; }
-.btn--secondary:hover:not(:disabled) { background: #cbd5e1; }
-.btn--sm { padding: 8px 16px; font-size: 0.9rem; }
-.btn--xs { padding: 4px 12px; font-size: 0.85rem; }
-.btn:disabled { opacity: 0.6; cursor: not-allowed; }
-
-/* Custom Modal Additions */
-.border-0 { border: none !important; }
+/* Modal Content Helpers */
 .pt-0 { padding-top: 0 !important; }
-.text-1 { color: #1e293b; font-weight: 500; }
-.mt-4 { margin-top: 24px; }
-.mt-2 { margin-top: 12px; }
-.mb-4 { margin-bottom: 24px; }
+.btn--block { width: 100%; height: 44px; font-size: var(--fs-base); border-radius: var(--r-sm); }
 
 /* Transfer Card */
 .transfer-card {
-  background: #f5fcf9;
-  border-radius: 12px;
-  padding: 24px;
+  background: var(--c-bg-elevated);
+  border: 1px solid var(--c-border);
+  border-radius: var(--r-md);
+  padding: 20px 22px;
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 20px;
+  margin-bottom: 18px;
 }
 .transfer-info { display: flex; flex-direction: column; gap: 4px; }
 .transfer-info.right-align { align-items: flex-end; }
-.transfer-amount { font-size: 1.5rem; font-weight: 800; color: #1e293b; }
-.transfer-amount .currency { font-size: 1rem; font-weight: 600; margin-right: 4px; }
-.transfer-label { font-size: 0.85rem; color: #94a3b8; }
-.transfer-icon { color: #1e293b; }
+.transfer-amount { font-size: 1.45rem; font-weight: 800; color: var(--c-text-1); font-variant-numeric: tabular-nums; }
+.transfer-amount .currency { font-size: 0.95rem; font-weight: 600; margin-right: 3px; }
+.transfer-label { font-size: var(--fs-xs); color: var(--c-text-3); }
+.transfer-icon { color: var(--c-primary); }
 
 /* Transfer Input */
 .transfer-input-wrap {
   display: flex;
   align-items: center;
-  background: #ffffff;
-  border: 1px solid #e2e8f0;
-  border-radius: 8px;
-  padding: 0;
+  background: var(--c-bg-input);
+  border: 1px solid var(--c-border);
+  border-radius: var(--r-sm);
   overflow: hidden;
 }
+.transfer-input-wrap:focus-within {
+  border-color: var(--c-primary);
+  box-shadow: 0 0 0 3px var(--c-primary-light);
+}
 .transfer-input-wrap .prefix {
-  padding: 12px 16px;
-  color: #64748b;
-  font-size: 0.95rem;
-  background: #ffffff;
+  padding: 11px 14px;
+  color: var(--c-text-2);
+  font-size: var(--fs-sm);
+  background: var(--c-bg-elevated);
+  border-right: 1px solid var(--c-border);
+  white-space: nowrap;
 }
 .transfer-input {
   flex: 1;
   border: none;
   outline: none;
-  padding: 12px 0;
-  font-size: 1rem;
-  color: #1e293b;
+  box-shadow: none;
+  padding: 11px 12px;
+  font-size: var(--fs-base);
+  color: var(--c-text-input);
   min-width: 0;
-  background: #ffffff;
+  background: transparent;
 }
+.transfer-input:focus { box-shadow: none; background: transparent; }
 .btn-max {
-  background: #fff;
+  background: transparent;
   border: none;
-  border-left: 1px solid #e2e8f0;
-  padding: 12px 16px;
+  border-left: 1px solid var(--c-border);
+  padding: 11px 14px;
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
 }
-.btn-max:hover { background: #f8fafc; }
-.rotate-down-left { transform: rotate(180deg); color: #1e293b; background: #1e293b; color: white; border-radius: 50%; padding: 2px; }
+.btn-max:hover { background: var(--c-bg-hover); }
+.rotate-down-left { transform: rotate(180deg); color: #fff; background: var(--c-primary); border-radius: 50%; padding: 2px; }
 
 /* Withdraw Card */
 .withdraw-card {
-  background: #f5fcf9;
-  border-radius: 12px;
-  padding: 32px 24px;
+  background: var(--c-bg-elevated);
+  border: 1px solid var(--c-border);
+  border-radius: var(--r-md);
+  padding: 26px 20px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  margin-bottom: 24px;
+  margin-bottom: 20px;
   text-align: center;
 }
 .dollar-circle {
-  width: 32px;
-  height: 32px;
-  background: #1e293b;
+  width: 34px;
+  height: 34px;
+  background: var(--c-primary);
   color: #fff;
   border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
   font-weight: bold;
-  font-size: 1.2rem;
-  margin-bottom: 12px;
+  font-size: 1.1rem;
+  margin-bottom: 10px;
 }
 .withdraw-amount {
-  font-size: 2rem;
+  font-size: 1.9rem;
   font-weight: 800;
-  color: #1e293b;
-  margin-bottom: 12px;
+  color: var(--c-text-1);
+  margin-bottom: 8px;
+  font-variant-numeric: tabular-nums;
 }
 .withdraw-amount .currency {
-  font-size: 1.2rem;
+  font-size: 1.1rem;
   font-weight: 600;
-  margin-right: 4px;
+  margin-right: 3px;
 }
 .withdraw-hint {
-  font-size: 0.85rem;
-  color: #94a3b8;
+  font-size: var(--fs-xs);
+  color: var(--c-text-3);
 }
 
 /* Select wrapper */
@@ -727,7 +676,22 @@ onMounted(() => {
   right: 12px;
   top: 50%;
   transform: translateY(-50%);
-  color: #94a3b8;
+  color: var(--c-text-3);
   pointer-events: none;
+}
+
+@media (max-width: 640px) {
+  .commission-stats {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+  }
+  .code-row {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .code-link-wrap {
+    order: 3;
+    flex-basis: 100%;
+  }
 }
 </style>

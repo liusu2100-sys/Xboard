@@ -6,6 +6,23 @@
   <title>{{$title}}</title>
   <meta name="description" content="{{$description}}" />
   <link rel="icon" href="data:," />
+  @php
+    // 宣传首页的设置：主题升级后新加的设置项还没保存过，用 config.json 里的默认值补齐
+    $nbSchema = json_decode((string) @file_get_contents(public_path('theme/' . $theme . '/config.json')), true) ?: [];
+    $nbDefaults = [];
+    foreach (($nbSchema['configs'] ?? []) as $nbField) {
+        $nbDefaults[$nbField['field_name']] = $nbField['default_value'] ?? '';
+    }
+    $nbConfig = array_merge($nbDefaults, is_array($theme_config ?? null) ? $theme_config : []);
+    $nbHome = [
+        'site_title' => (string) ($title ?? ''),
+        'site_description' => (string) ($description ?? ''),
+        'register_enabled' => !(function_exists('admin_setting') && (int) admin_setting('stop_register', 0) === 1),
+    ];
+    foreach (['guest_entry', 'hero_subtitle', 'announcement', 'announcement_url', 'stats', 'countries', 'features', 'clients', 'apps', 'plans_note', 'currency_symbol', 'faqs', 'service_title', 'service_description', 'service_link_label', 'service_link_url', 'home_sections', 'home_steps', 'home_security_flow', 'home_misc_texts'] as $nbKey) {
+        $nbHome[$nbKey] = (string) ($nbConfig[$nbKey] ?? '');
+    }
+  @endphp
   <script>
     window.settings = {
       title: '{{$title}}',
@@ -30,7 +47,8 @@
       promo_subtitle: @json($theme_config['promo_subtitle'] ?? '本次优惠金额'),
       promo_amount: @json($theme_config['promo_amount'] ?? '0.00'),
       promo_coupon_code: @json($theme_config['promo_coupon_code'] ?? ''),
-      promo_ends_at: @json($theme_config['promo_ends_at'] ?? '')
+      promo_ends_at: @json($theme_config['promo_ends_at'] ?? ''),
+      home: @json($nbHome)
     };
   </script>
   @php
