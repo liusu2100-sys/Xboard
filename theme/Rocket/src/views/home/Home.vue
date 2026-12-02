@@ -351,6 +351,22 @@
         <span>{{ site.misc.footerCopyright }}</span>
       </div>
     </footer>
+
+    <button
+      type="button"
+      class="nb-back-top"
+      :class="{ 'is-visible': showBackTop }"
+      :aria-hidden="!showBackTop"
+      :tabindex="showBackTop ? 0 : -1"
+      aria-label="返回顶部"
+      title="返回顶部"
+      @click="goTop"
+    >
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M12 19V5" />
+        <path d="M5 12l7-7 7 7" />
+      </svg>
+    </button>
   </div>
 </template>
 
@@ -381,7 +397,12 @@ const menuEl = ref(null)
 const heroEl = ref(null)
 const plans = ref([])
 const plansState = ref('loading') // loading | ready | empty | error
+const showBackTop = ref(false)
 let destroyHero = null
+
+function updateBackTop() {
+  showBackTop.value = window.scrollY > 360
+}
 
 const navLinks = computed(() => {
   const links = []
@@ -442,12 +463,15 @@ async function loadPlans() {
 onMounted(() => {
   document.documentElement.classList.add('nb-home-active')
   window.scrollTo(0, 0)
+  updateBackTop()
+  window.addEventListener('scroll', updateBackTop, { passive: true })
   if (heroEl.value) destroyHero = mountHeroVisual(heroEl.value)
   loadPlans()
 })
 
 onBeforeUnmount(() => {
   document.documentElement.classList.remove('nb-home-active')
+  window.removeEventListener('scroll', updateBackTop)
   if (destroyHero) destroyHero()
   destroyHero = null
 })
