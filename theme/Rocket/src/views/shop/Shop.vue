@@ -584,22 +584,27 @@ async function handlePay() {
       trade_no: tradeNo,
       method: selectedPaymentId.value || ''
     })
-    
+
     const payUrl = unwrapPayload(payRes)
-    
+
     if (payUrl && typeof payUrl === 'string') {
-      if (payUrl.startsWith('http') || payUrl.startsWith('alipay')) {
-        app.showToast('正在跳转支付网关...', 'success')
-        setTimeout(() => {
+      if (/^(https?:\/\/|\/api\/|alipays?:\/\/|weixin:\/\/)/i.test(payUrl.trim())) {
+        const opened = window.open(payUrl, '_blank', 'noopener,noreferrer')
+        if (opened) {
+          app.showToast('已在新窗口打开支付页面，付款后本页将自动确认', 'success')
+          router.push({ path: `/order/${tradeNo}`, query: { awaiting: '1' } })
+        } else {
+          app.showToast('正在跳转支付网关...', 'success')
+          await router.replace({ path: `/order/${tradeNo}`, query: { awaiting: '1' } })
           window.location.href = payUrl
-        }, 500)
+        }
       } else {
         app.showToast('请在新窗口完成支付', 'success')
-        router.push(`/order/${tradeNo}`)
+        router.push({ path: `/order/${tradeNo}`, query: { awaiting: '1' } })
       }
     } else {
       app.showToast('请求支付网关成功，请核对账单状态', 'success')
-      router.push(`/order/${tradeNo}`)
+      router.push({ path: `/order/${tradeNo}`, query: { awaiting: '1' } })
     }
   } catch (err) {
     app.showToast(err.message || '下单或支付失败', 'error')

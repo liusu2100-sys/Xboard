@@ -1,9 +1,9 @@
 <template>
   <div class="page order-detail-page">
     <div class="page-header">
-      <button class="btn-back" @click="router.back()">
-        <Icon name="arrow-left" :size="20" />
-        返回
+      <button type="button" class="btn-back" @click="router.push('/orders')">
+        <Icon name="arrow-left" :size="18" />
+        <span>返回订单列表</span>
       </button>
       <h2 class="page-title">订单详情</h2>
     </div>
@@ -17,7 +17,7 @@
     <div v-else-if="error" class="error-state">
       <Icon name="alert-circle" :size="32" class="text-danger" />
       <p>{{ error }}</p>
-      <button class="btn btn--primary" @click="fetchDetail">重试</button>
+      <button type="button" class="btn btn--primary" @click="fetchDetail()">重试</button>
     </div>
 
     <div v-else-if="order" class="order-content">
@@ -25,7 +25,10 @@
         <!-- Left: Order Info -->
         <div class="card order-info">
           <div class="card-header">
-            <h3>单号 {{ order.trade_no }}</h3>
+            <div class="order-no-wrap">
+              <span class="order-no-label">订单编号</span>
+              <h3>{{ order.trade_no }}</h3>
+            </div>
             <span class="order-status" :class="getStatusClass(order.status)">
               {{ getStatusText(order.status) }}
             </span>
@@ -42,19 +45,57 @@
             </div>
             <div class="info-row">
               <span class="label">订单金额</span>
-              <span class="value price">¥{{ (order.total_amount / 100).toFixed(2) }}</span>
+              <span class="value">¥{{ formatYuan(order.total_amount) }}</span>
+            </div>
+            <div class="info-row" v-if="Number(order.handling_amount || 0) > 0">
+              <span class="label">支付手续费</span>
+              <span class="value">¥{{ formatYuan(order.handling_amount) }}</span>
+            </div>
+            <div class="info-row">
+              <span class="label">实付总额</span>
+              <span class="value price">¥{{ formatYuan(payableAmount) }}</span>
             </div>
             <div class="info-row">
               <span class="label">下单时间</span>
               <span class="value">{{ formatDate(order.created_at) }}</span>
             </div>
+            <div class="info-row" v-if="order.paid_at">
+              <span class="label">支付时间</span>
+              <span class="value">{{ formatDate(order.paid_at) }}</span>
+            </div>
           </div>
         </div>
 
-        <!-- Right: Checkout / Actions -->
+        <!-- Right: Pending Checkout -->
         <div class="card checkout-section" v-if="order.status === 0">
-          <h3>支付订单</h3>
-          
+          <h3>{{ awaitingPayment ? '等待支付确认' : '支付订单' }}</h3>
+
+          <!-- Live polling banner when awaiting payment -->
+          <div v-if="awaitingPayment" class="awaiting-banner">
+            <div class="awaiting-banner__head">
+              <span class="poll-dot"></span>
+              <strong>正在实时监测支付结果...</strong>
+            </div>
+            <p class="awaiting-banner__desc">
+              请在新打开的支付页面完成付款。付款完成后，本页将在数秒内自动更新并提示支付成功，无需手动刷新。
+            </p>
+            <div class="awaiting-banner__actions">
+              <button type="button" class="btn btn--primary btn--sm" :disabled="checkingNow" @click="manualCheckStatus">
+                <Icon name="refresh" :size="14" :class="{ 'anim-spin': checkingNow }" />
+                <span>{{ checkingNow ? '查询中...' : '我已完成支付' }}</span>
+              </button>
+              <button
+                v-if="lastPayUrl"
+                type="button"
+                class="btn btn--outline btn--sm"
+                @click="reopenPayUrl"
+              >
+                <Icon name="arrow-up-right" :size="14" />
+                <span>重新打开支付页</span>
+              </button>
+            </div>
+          </div>
+
           <div v-if="isFreeOrder" class="free-order-note">
             该订单无需支付，确认后将自动开通套餐。
           </div>
@@ -62,63 +103,155 @@
           <div class="payment-methods" v-else-if="paymentMethods.length > 0">
             <label class="form-label">选择支付方式</label>
             <div class="method-grid">
-              <div 
-                v-for="method in paymentMethods" 
+              <button
+                v-for="method in paymentMethods"
                 :key="method.id"
+                type="button"
                 class="method-card"
                 :class="{ 'method-card--active': selectedPaymentId === method.id }"
                 @click="selectedPaymentId = method.id"
               >
                 <div class="method-icon">
-                  <Icon v-if="method.icon" :name="method.icon" :size="24" />
-                  <Icon v-else name="credit-card" :size="24" />
+                  <Icon name="credit-card" :size="22" />
                 </div>
-                <span>{{ method.name }}</span>
-              </div>
+                <span class="method-name">{{ method.name }}</span>
+              </button>
             </div>
           </div>
           <div v-else class="empty-payment">
             该站点尚未配置任何支付方式。
           </div>
 
-          <!-- Coupon (Future addition here) -->
-
           <div class="checkout-footer">
             <div class="checkout-total">
-              实付: <span class="total-price">¥{{ (order.total_amount / 100).toFixed(2) }}</span>
+              <span>实付金额</span>
+              <span class="total-price">¥{{ formatYuan(payableAmount) }}</span>
             </div>
-            <button 
-              class="btn btn--primary btn--lg w-full" 
-              @click="handleCheckout"
+            <button
+              type="button"
+              class="btn btn--primary btn--lg w-full"
               :disabled="(!isFreeOrder && !selectedPaymentId) || processing"
+              @click="handleCheckout"
             >
-              <span v-if="processing" class="anim-spin" style="margin-right: 8px">⟳</span>
-              {{ isFreeOrder ? '立即开通' : '立即支付' }}
+              <span v-if="processing" class="anim-spin">⟳</span>
+              <span>{{ isFreeOrder ? '立即开通' : (awaitingPayment ? '重新发起支付' : '立即支付') }}</span>
             </button>
-            <button class="btn btn--secondary btn--lg w-full mt-2" @click="handleCancel" :disabled="processing">
+            <button
+              type="button"
+              class="btn btn--outline btn--lg w-full mt-2"
+              :disabled="processing"
+              @click="showCancelConfirm = true"
+            >
               取消订单
             </button>
           </div>
         </div>
 
+        <!-- Right: Processing / Activating (status === 1) -->
+        <div class="card result-card result-card--processing" v-else-if="order.status === 1">
+          <div class="result-icon result-icon--processing">
+            <Icon name="loader" :size="30" class="anim-spin" />
+          </div>
+          <h3 class="result-title">支付成功，正在开通套餐...</h3>
+          <p class="result-desc">
+            已收到您的付款，系统正在为您激活订阅并分配流量，通常只需 1-3 秒。
+          </p>
+          <button type="button" class="btn btn--outline" :disabled="checkingNow" @click="manualCheckStatus">
+            <Icon name="refresh" :size="15" :class="{ 'anim-spin': checkingNow }" />
+            <span>{{ checkingNow ? '查询中...' : '刷新开通状态' }}</span>
+          </button>
+        </div>
+
+        <!-- Right: Completed (status === 3) -->
+        <div class="card result-card result-card--success" v-else-if="order.status === 3">
+          <div class="result-icon result-icon--success">
+            <Icon name="check-circle" :size="34" />
+          </div>
+          <h3 class="result-title">支付成功，套餐已开通</h3>
+          <p class="result-desc">
+            您的订单 <strong>{{ order.plan ? order.plan.name : '' }}</strong>（{{ getPeriodName(order.period) }}）已完成支付并生效，现在可以前往仪表盘或订阅中心导入客户端使用。
+          </p>
+          <div class="result-actions">
+            <router-link to="/dashboard" class="btn btn--primary btn--lg w-full">
+              前往仪表盘
+            </router-link>
+            <router-link to="/profile" class="btn btn--outline btn--lg w-full">
+              前往订阅中心导入客户端
+            </router-link>
+          </div>
+        </div>
+
+        <!-- Right: Converted (status === 4) -->
+        <div class="card result-card result-card--info" v-else-if="order.status === 4">
+          <div class="result-icon result-icon--info">
+            <Icon name="check-circle" :size="32" />
+          </div>
+          <h3 class="result-title">订单已完成折算</h3>
+          <p class="result-desc">
+            该订单已完成套餐折算处理，相关余额或订阅变更已同步至您的账号。
+          </p>
+          <div class="result-actions">
+            <router-link to="/dashboard" class="btn btn--primary btn--lg w-full">前往仪表盘</router-link>
+          </div>
+        </div>
+
+        <!-- Right: Cancelled (status === 2) -->
+        <div class="card result-card result-card--cancelled" v-else-if="order.status === 2">
+          <div class="result-icon result-icon--cancelled">
+            <Icon name="alert-circle" :size="32" />
+          </div>
+          <h3 class="result-title">订单已取消</h3>
+          <p class="result-desc">
+            该订单已取消或超时关闭。如需购买订阅，请前往商店重新下单。
+          </p>
+          <div class="result-actions">
+            <router-link to="/shop" class="btn btn--primary btn--lg w-full">重新选购套餐</router-link>
+          </div>
+        </div>
       </div>
     </div>
+
+    <!-- Custom Cancel Confirmation Modal -->
+    <Teleport to="body">
+      <div v-if="showCancelConfirm" class="modal-overlay" @click.self="showCancelConfirm = false">
+        <div class="modal-content confirm-modal" role="dialog" aria-modal="true" aria-label="取消订单">
+          <div class="modal-header">
+            <h3>取消订单</h3>
+            <button type="button" class="close-btn" @click="showCancelConfirm = false" aria-label="关闭">
+              <Icon name="x" :size="20" />
+            </button>
+          </div>
+          <div class="modal-body">
+            <p class="confirm-text">确定要取消订单 {{ order?.trade_no }} 吗？若您已付款请勿取消，可点击「我已完成支付」查询状态。</p>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn--outline" :disabled="processing" @click="showCancelConfirm = false">暂不取消</button>
+            <button type="button" class="btn btn--danger" :disabled="processing" @click="handleCancel">
+              <span v-if="processing" class="anim-spin">⟳</span>
+              <span>确认取消</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </Teleport>
   </div>
 </template>
 
 <script setup>
-import { computed, ref, onMounted } from 'vue'
+import { computed, ref, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import Icon from '@/components/ui/Icon.vue'
-import { getOrderDetail, getPaymentMethod, checkout, cancelOrder } from '@/api/user'
+import { getOrderDetail, getPaymentMethod, checkout, cancelOrder, checkOrder } from '@/api/user'
 import { listFromPayload, objectFromPayload, unwrapPayload } from '@/api/normalizers'
 import { useAppStore } from '@/stores/app'
+import { useUserStore } from '@/stores/user'
 
 const route = useRoute()
 const router = useRouter()
 const app = useAppStore()
+const user = useUserStore()
 
-const tradeNo = route.params.tradeNo
+const tradeNo = String(route.params.tradeNo || '')
 const loading = ref(true)
 const error = ref(null)
 const order = ref(null)
@@ -126,8 +259,21 @@ const order = ref(null)
 const paymentMethods = ref([])
 const selectedPaymentId = ref(null)
 const processing = ref(false)
+const checkingNow = ref(false)
+const awaitingPayment = ref(route.query.awaiting === '1')
+const lastPayUrl = ref('')
+const showCancelConfirm = ref(false)
+
+let pollTimer = null
+let pollInFlight = false
+let announcedCompletion = false
 
 const isFreeOrder = computed(() => Number(order.value?.total_amount || 0) <= 0)
+const payableAmount = computed(() => {
+  const base = Number(order.value?.total_amount || 0)
+  const fee = Number(order.value?.handling_amount || 0)
+  return base + fee
+})
 
 const periodDict = {
   month_price: '月付', monthly: '月付',
@@ -140,21 +286,127 @@ const periodDict = {
   reset_price: '重置流量包', reset_traffic: '流量包'
 }
 
-async function fetchDetail() {
-  loading.value = true
-  error.value = null
+function formatYuan(cents) {
+  return (Number(cents || 0) / 100).toFixed(2)
+}
+
+function stopPolling() {
+  if (pollTimer) {
+    clearInterval(pollTimer)
+    pollTimer = null
+  }
+}
+
+function startPolling() {
+  stopPolling()
+  const status = order.value?.status
+  if (status !== 0 && status !== 1) return
+
+  const intervalMs = (status === 1 || awaitingPayment.value) ? 2500 : 4000
+  pollTimer = setInterval(() => {
+    if (document.visibilityState === 'hidden') return
+    pollOrderStatus(false)
+  }, intervalMs)
+}
+
+async function pollOrderStatus(isManual = false) {
+  if (pollInFlight || !tradeNo) return
+  pollInFlight = true
+  if (isManual) checkingNow.value = true
+
+  try {
+    const res = await checkOrder(tradeNo)
+    const rawStatus = unwrapPayload(res)
+    const nextStatus = Number(rawStatus)
+    if (!Number.isFinite(nextStatus)) return
+
+    const prevStatus = order.value?.status
+    if (nextStatus !== prevStatus) {
+      await fetchDetail({ silent: true })
+      if (nextStatus === 3 && !announcedCompletion) {
+        announcedCompletion = true
+        awaitingPayment.value = false
+        stopPolling()
+        user.fetchAll().catch(() => {})
+        app.showToast('支付成功！套餐已自动开通', 'success')
+      } else if (nextStatus === 1) {
+        app.showToast('已收到付款，正在为您开通套餐...', 'success')
+        startPolling()
+      } else if (nextStatus === 2) {
+        awaitingPayment.value = false
+        stopPolling()
+        app.showToast('订单已取消', 'warning')
+      } else if (nextStatus === 4) {
+        awaitingPayment.value = false
+        stopPolling()
+        user.fetchAll().catch(() => {})
+        app.showToast('订单已完成折算', 'success')
+      }
+    } else if (isManual) {
+      if (nextStatus === 3) {
+        app.showToast('订单已完成支付并开通', 'success')
+        stopPolling()
+      } else if (nextStatus === 1) {
+        app.showToast('已收到付款，套餐正在开通中，请稍候几秒', 'info')
+      } else if (nextStatus === 0) {
+        app.showToast('暂未检测到到账回调，如刚完成付款请稍等几秒再试', 'info')
+      }
+    }
+  } catch {
+    if (isManual) {
+      app.showToast('查询订单状态失败，请稍后重试', 'error')
+    }
+  } finally {
+    pollInFlight = false
+    if (isManual) checkingNow.value = false
+  }
+}
+
+function manualCheckStatus() {
+  pollOrderStatus(true)
+}
+
+function handleVisibilityChange() {
+  if (document.visibilityState === 'visible' && order.value && (order.value.status === 0 || order.value.status === 1)) {
+    pollOrderStatus(false)
+  }
+}
+
+async function fetchDetail({ silent = false } = {}) {
+  if (!silent) {
+    loading.value = true
+    error.value = null
+  }
   try {
     const res = await getOrderDetail(tradeNo)
-    order.value = objectFromPayload(res, null)
+    const data = objectFromPayload(res, null)
+    order.value = data
 
-    // 如果状态为0(待支付)，获取支付方式
-    if (order.value.status === 0 && !isFreeOrder.value) {
+    if (data?.status === 0 && !isFreeOrder.value && paymentMethods.value.length === 0) {
       await fetchPaymentMethods()
     }
+
+    if (data?.status === 0 || data?.status === 1) {
+      startPolling()
+    } else {
+      stopPolling()
+      if (data?.status === 3) {
+        awaitingPayment.value = false
+        if (!silent && route.query.awaiting === '1' && !announcedCompletion) {
+          announcedCompletion = true
+          user.fetchAll().catch(() => {})
+          app.showToast('支付成功！套餐已自动开通', 'success')
+        } else if (!silent) {
+          user.fetchAll().catch(() => {})
+        }
+      }
+    }
   } catch (err) {
-    error.value = err.message || '无法获取订单详情'
+    if (!silent) {
+      error.value = err.message || '无法获取订单详情'
+    }
   } finally {
-    loading.value = false
+    if (!silent) loading.value = false
   }
 }
 
@@ -162,11 +414,26 @@ async function fetchPaymentMethods() {
   try {
     const res = await getPaymentMethod()
     paymentMethods.value = listFromPayload(res)
-    if (paymentMethods.value.length > 0) {
-      selectedPaymentId.value = paymentMethods.value[0].id
+    if (paymentMethods.value.length > 0 && !selectedPaymentId.value) {
+      const preferred = order.value?.payment_id
+        ? paymentMethods.value.find((m) => String(m.id) === String(order.value.payment_id))
+        : null
+      selectedPaymentId.value = preferred ? preferred.id : paymentMethods.value[0].id
     }
-  } catch (err) {
-    console.warn('获取支付方式失败', err)
+  } catch {
+    // Non-fatal: empty payment state will be displayed
+  }
+}
+
+function isAllowedPayUrl(url) {
+  return typeof url === 'string' && /^(https?:\/\/|\/api\/|alipays?:\/\/|weixin:\/\/)/i.test(url.trim())
+}
+
+function reopenPayUrl() {
+  if (!isAllowedPayUrl(lastPayUrl.value)) return
+  const opened = window.open(lastPayUrl.value, '_blank', 'noopener,noreferrer')
+  if (!opened) {
+    window.location.href = lastPayUrl.value
   }
 }
 
@@ -178,20 +445,32 @@ async function handleCheckout() {
       trade_no: tradeNo,
       method: selectedPaymentId.value || ''
     })
-    
-    // Xboard 返回通常为直接付款URL或布尔值
-    const payUrl = unwrapPayload(res)
-    
-    if (payUrl && typeof payUrl === 'string') {
-      if (payUrl.startsWith('http') || payUrl.startsWith('alipay')) {
-        window.location.href = payUrl
+
+    const payData = unwrapPayload(res)
+
+    if (payData === true) {
+      app.showToast('下单成功，正在开通套餐...', 'success')
+      await fetchDetail({ silent: true })
+      startPolling()
+      return
+    }
+
+    if (typeof payData === 'string' && isAllowedPayUrl(payData)) {
+      lastPayUrl.value = payData
+      awaitingPayment.value = true
+      startPolling()
+
+      const opened = window.open(payData, '_blank', 'noopener,noreferrer')
+      if (opened) {
+        app.showToast('已在新窗口打开支付页面，付款后本页将自动确认', 'success')
       } else {
-        // 如果是 HTML 或其他结构，可以在这里优化
-        app.showToast('请在新窗口完成支付', 'success')
+        app.showToast('正在跳转支付页面...', 'success')
+        window.location.href = payData
       }
     } else {
-      app.showToast('请求支付网关成功，请核对账单状态', 'success')
-      fetchDetail()
+      awaitingPayment.value = true
+      startPolling()
+      app.showToast('已发起支付请求，正在等待支付确认', 'success')
     }
   } catch (err) {
     app.showToast(err.message || '发起支付失败', 'error')
@@ -201,12 +480,14 @@ async function handleCheckout() {
 }
 
 async function handleCancel() {
-  if (!confirm('确定要取消此订单吗？')) return
   processing.value = true
   try {
     await cancelOrder({ trade_no: tradeNo })
+    showCancelConfirm.value = false
+    awaitingPayment.value = false
+    stopPolling()
     app.showToast('订单已取消', 'success')
-    fetchDetail()
+    await fetchDetail()
   } catch (err) {
     app.showToast(err.message || '取消订单失败', 'error')
   } finally {
@@ -243,11 +524,17 @@ function getPeriodName(period) {
 function formatDate(timestamp) {
   if (!timestamp) return '-'
   const date = new Date(timestamp * 1000)
-  return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')} ${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')} ${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`
 }
 
 onMounted(() => {
   fetchDetail()
+  document.addEventListener('visibilitychange', handleVisibilityChange)
+})
+
+onUnmounted(() => {
+  stopPolling()
+  document.removeEventListener('visibilitychange', handleVisibilityChange)
 })
 </script>
 
@@ -258,6 +545,7 @@ onMounted(() => {
 .btn-back {
   display: inline-flex; align-items: center; gap: 6px;
   color: var(--c-text-2); font-size: var(--fs-sm); font-weight: var(--fw-medium);
+  background: transparent; border: none; padding: 0; cursor: pointer;
   transition: color var(--t-fast);
 }
 .btn-back:hover { color: var(--c-primary); }
@@ -269,12 +557,14 @@ onMounted(() => {
 
 /* Order Info */
 .order-info .card-header {
-  display: flex; justify-content: space-between; align-items: center;
+  display: flex; justify-content: space-between; align-items: flex-start;
   flex-wrap: wrap; gap: 10px;
   margin-bottom: 20px; padding-bottom: 16px; border-bottom: 1px dashed var(--c-border);
 }
+.order-no-wrap { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.order-no-label { font-size: var(--fs-xs); color: var(--c-text-3); }
 .order-info h3 {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, var(--font);
   font-size: var(--fs-base); font-weight: var(--fw-bold);
   color: var(--c-text-1); margin: 0; word-break: break-all;
 }
@@ -299,6 +589,43 @@ onMounted(() => {
 .checkout-section h3 { font-size: var(--fs-lg); font-weight: var(--fw-bold); margin: 0 0 18px; color: var(--c-text-1); }
 .form-label { display: block; font-size: var(--fs-sm); color: var(--c-text-2); margin-bottom: 10px; }
 
+.awaiting-banner {
+  padding: 16px;
+  border-radius: var(--r-md);
+  background: var(--c-primary-soft);
+  border: 1px solid color-mix(in srgb, var(--c-primary) 35%, var(--c-border));
+  margin-bottom: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.awaiting-banner__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--fs-sm);
+  color: var(--c-text-1);
+}
+.poll-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--c-primary);
+  box-shadow: 0 0 0 4px var(--c-primary-light);
+  flex-shrink: 0;
+}
+.awaiting-banner__desc {
+  margin: 0;
+  font-size: var(--fs-xs);
+  color: var(--c-text-2);
+  line-height: 1.55;
+}
+.awaiting-banner__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .method-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-bottom: 20px; }
 .method-card {
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
@@ -309,6 +636,8 @@ onMounted(() => {
 .method-card:hover { border-color: var(--c-border-light); background: var(--c-bg-hover); }
 .method-card--active { border-color: var(--c-primary); background: var(--c-primary-soft); color: var(--c-primary-hover); }
 .method-icon { color: inherit; }
+.method-name { text-align: center; }
+
 .empty-payment, .free-order-note {
   color: var(--c-text-3); font-size: var(--fs-sm); padding: 18px; text-align: center;
   background: var(--c-bg-elevated); border-radius: var(--r-md); margin-bottom: 20px;
@@ -322,4 +651,67 @@ onMounted(() => {
 }
 .checkout-total { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 18px; color: var(--c-text-2); font-size: var(--fs-sm); }
 .total-price { font-size: 1.75rem; font-weight: 800; color: var(--c-text-1); font-variant-numeric: tabular-nums; }
+
+/* Result Cards (Success / Processing / Cancelled) */
+.result-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 14px;
+  padding: 28px 24px;
+}
+.result-icon {
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.result-icon--success {
+  background: rgba(16, 185, 129, 0.14);
+  color: var(--c-success);
+}
+.result-icon--processing {
+  background: rgba(59, 130, 246, 0.14);
+  color: var(--c-info);
+}
+.result-icon--info {
+  background: rgba(139, 92, 246, 0.14);
+  color: #8b5cf6;
+}
+.result-icon--cancelled {
+  background: var(--c-bg-hover);
+  color: var(--c-text-3);
+}
+.result-title {
+  margin: 0;
+  font-size: var(--fs-lg);
+  font-weight: var(--fw-bold);
+  color: var(--c-text-1);
+}
+.result-desc {
+  margin: 0;
+  font-size: var(--fs-sm);
+  color: var(--c-text-2);
+  line-height: 1.6;
+}
+.result-actions {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+.w-full { width: 100%; }
+.mt-2 { margin-top: 8px; }
+.confirm-modal { max-width: 420px; }
+.confirm-text {
+  margin: 0;
+  font-size: var(--fs-sm);
+  color: var(--c-text-2);
+  line-height: 1.65;
+}
 </style>
