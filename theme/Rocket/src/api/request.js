@@ -30,6 +30,9 @@ request.interceptors.response.use(
     if (data.status === 'error' || data.status === 'fail') {
       return Promise.reject(new Error(data.message || '请求失败'))
     }
+    if (res.config?.preserveEnvelope) {
+      return data
+    }
     return data.data !== undefined ? data.data : data
   },
   err => {

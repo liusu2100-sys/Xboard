@@ -237,7 +237,15 @@ import { ref, onMounted, computed, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import Icon from '@/components/ui/Icon.vue'
 import { getPlans, saveOrder, checkCoupon, getPaymentMethod, checkout } from '@/api/user'
-import { listFromPayload, objectFromPayload, unwrapPayload } from '@/api/normalizers'
+import { listFromPayload, objectFromPayload } from '@/api/normalizers'
+import {
+  isAllowedPayUrl,
+  parseCheckoutResult,
+  openPendingPayWindow,
+  closePendingPayWindow,
+  navigatePayWindow,
+  savePendingQr
+} from '@/utils/paymentFlow'
 import { useAppStore } from '@/stores/app'
 import { useUserStore } from '@/stores/user'
 
@@ -558,6 +566,10 @@ async function handlePay() {
   }
   
   purchasing.value = true
+  // 在用户点击事件的同步阶段预开新窗口，避免 iOS / macOS Safari 在异步请求后拦截支付页弹窗
+  const preOpenedWin = needsPaymentMethod.value ? openPendingPayWindow() : null
+  let winNavigated = false
+
   try {
     // 1. 创建订单
     const orderRes = await saveOrder({
@@ -585,30 +597,44 @@ async function handlePay() {
       method: selectedPaymentId.value || ''
     })
 
-    const payUrl = unwrapPayload(payRes)
+    const { payType, payData } = parseCheckoutResult(payRes)
 
-    if (payUrl && typeof payUrl === 'string') {
-      if (/^(https?:\/\/|\/api\/|alipays?:\/\/|weixin:\/\/)/i.test(payUrl.trim())) {
-        const opened = window.open(payUrl, '_blank', 'noopener,noreferrer')
-        if (opened) {
-          app.showToast('已在新窗口打开支付页面，付款后本页将自动确认', 'success')
-          router.push({ path: `/order/${tradeNo}`, query: { awaiting: '1' } })
-        } else {
-          app.showToast('正在跳转支付网关...', 'success')
-          await router.replace({ path: `/order/${tradeNo}`, query: { awaiting: '1' } })
-          window.location.href = payUrl
-        }
-      } else {
-        app.showToast('请在新窗口完成支付', 'success')
+    if (payType === -1 || payData === true) {
+      closePendingPayWindow(preOpenedWin)
+      app.showToast('下单成功，自动开通中...', 'success')
+      router.push(`/order/${tradeNo}`)
+      return
+    }
+
+    if (payType === 0 && typeof payData === 'string' && payData.trim()) {
+      closePendingPayWindow(preOpenedWin)
+      savePendingQr(tradeNo, payData.trim())
+      app.showToast('请扫描二维码完成支付，付款后将自动确认', 'success')
+      router.push({ path: `/order/${tradeNo}`, query: { awaiting: '1', qr: '1' } })
+      return
+    }
+
+    if (typeof payData === 'string' && isAllowedPayUrl(payData)) {
+      if (navigatePayWindow(preOpenedWin, payData)) {
+        winNavigated = true
+        app.showToast('已在新窗口打开支付页面，付款后本页将自动确认', 'success')
         router.push({ path: `/order/${tradeNo}`, query: { awaiting: '1' } })
+      } else {
+        app.showToast('正在跳转支付网关...', 'success')
+        // 标记 nav=1 避免跳转瞬间打断订单详情请求并方便 Safari 返回时自动刷新
+        await router.replace({ path: `/order/${tradeNo}`, query: { awaiting: '1', nav: '1' } })
+        window.location.href = payData.trim()
       }
     } else {
+      closePendingPayWindow(preOpenedWin)
       app.showToast('请求支付网关成功，请核对账单状态', 'success')
       router.push({ path: `/order/${tradeNo}`, query: { awaiting: '1' } })
     }
   } catch (err) {
+    if (!winNavigated) {
+      closePendingPayWindow(preOpenedWin)
+    }
     app.showToast(err.message || '下单或支付失败', 'error')
-    // 如果订单创建成功但支付失败，可以考虑引导用户去订单页
   } finally {
     purchasing.value = false
   }

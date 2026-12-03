@@ -5,6 +5,8 @@ namespace Plugin\EpayV2;
 use App\Contracts\PaymentInterface;
 use App\Exceptions\ApiException;
 use App\Models\Order;
+use App\Models\Payment;
+use App\Services\OrderService;
 use App\Services\Plugin\AbstractPlugin;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
@@ -14,6 +16,10 @@ class Plugin extends AbstractPlugin implements PaymentInterface
 {
     public const SUBMIT_CACHE_PREFIX = 'epay_v2:submit:';
     public const SUBMIT_TTL_SECONDS = 300;
+    public const RECONCILE_LOCK_PREFIX = 'epay_v2:reconcile:';
+    public const RECONCILE_LOCK_SECONDS = 10;
+    public const MIN_NOTIFY_CLOCK_SKEW = 300;
+    public const MAX_NOTIFY_CLOCK_SKEW = 604800;
     public function boot(): void
     {
         $this->filter('available_payment_methods', function ($methods) {
@@ -91,7 +97,7 @@ class Plugin extends AbstractPlugin implements PaymentInterface
             'product_name' => [
                 'label' => '自定义商品名称',
                 'type' => 'string',
-                'placeholder' => '留空默认使用 站点名称 - 订单号',
+                'placeholder' => '留空默认使用 站点名称-订单号',
                 'description' => '展示在支付页面的商品名称，超过 127 字节会自动截断',
             ],
             'channel_id' => [
@@ -99,6 +105,13 @@ class Plugin extends AbstractPlugin implements PaymentInterface
                 'type' => 'string',
                 'placeholder' => '未进件商户请留空',
                 'description' => '对应进件商户列表的通道ID（正整数），普通商户请留空',
+            ],
+            'notify_max_skew' => [
+                'label' => '异步通知时间容忍窗口 (秒)',
+                'type' => 'string',
+                'default' => '86400',
+                'placeholder' => '默认 86400（范围 300~604800 秒）',
+                'description' => '异步回调时间戳允许偏差秒数（300~604800，默认 86400），适当放宽可避免支付平台延迟重试或人工补发通知被拒（订单状态本身幂等防重放）',
             ],
         ];
     }
@@ -135,7 +148,7 @@ class Plugin extends AbstractPlugin implements PaymentInterface
             $productName = trim((string) $this->getConfig('product_name', ''));
             if ($productName === '') {
                 $appName = trim((string) admin_setting('app_name', 'XBoard'));
-                $productName = ($appName !== '' ? $appName . ' - ' : '') . $tradeNo;
+                $productName = ($appName !== '' ? $appName . '-' : '') . $tradeNo;
             }
             $productName = mb_strcut($productName, 0, 127, 'UTF-8');
 
@@ -172,6 +185,7 @@ class Plugin extends AbstractPlugin implements PaymentInterface
                 // 使用服务端暂存 + 自动 POST 表单中转页提交至 /api/pay/submit，
                 // 避免 ThinkPHP 路由系易支付 V2 网关在 GET 请求下因路由参数混入导致 RSA 签名校验失败
                 $formData = $client->buildSubmitFormData($params);
+                $formData['trade_no'] = $tradeNo;
                 $submitToken = bin2hex(random_bytes(16));
                 Cache::put(
                     self::SUBMIT_CACHE_PREFIX . $submitToken,
@@ -180,7 +194,10 @@ class Plugin extends AbstractPlugin implements PaymentInterface
                 );
 
                 $origin = $this->resolveReturnOrigin($rawReturnUrl);
-                $submitBridgeUrl = ($origin !== null ? rtrim($origin, '/') : '')
+                if ($origin === null) {
+                    throw new ApiException('请先在后台「系统配置 → 站点网址 (app_url)」配置公网访问地址，否则 App 无法打开支付中转链接');
+                }
+                $submitBridgeUrl = rtrim($origin, '/')
                     . '/api/v1/guest/payment/epay-v2/submit/' . $submitToken;
 
                 return [
@@ -268,29 +285,31 @@ class Plugin extends AbstractPlugin implements PaymentInterface
             return false;
         }
 
-        if (!$client->verify($params)) {
+        $notifySkew = $this->resolveNotifyMaxSkew();
+        if (!$client->verify($params, $notifySkew)) {
             Log::warning('EPayV2 notify signature or timestamp verification failed', [
-                'out_trade_no' => $params['out_trade_no'] ?? null,
-                'trade_no' => $params['trade_no'] ?? null,
+                'out_trade_no' => is_scalar($params['out_trade_no'] ?? null) ? (string) $params['out_trade_no'] : null,
+                'trade_no' => is_scalar($params['trade_no'] ?? null) ? (string) $params['trade_no'] : null,
             ]);
             return false;
         }
 
-        if (($params['trade_status'] ?? '') !== 'TRADE_SUCCESS') {
+        if (!is_scalar($params['trade_status'] ?? null) || (string) $params['trade_status'] !== 'TRADE_SUCCESS') {
             return false;
         }
 
         $configuredPid = trim((string) $this->getConfig('pid', ''));
-        if ($configuredPid === '' || !hash_equals($configuredPid, trim((string) ($params['pid'] ?? '')))) {
+        $incomingPid = is_scalar($params['pid'] ?? null) ? trim((string) $params['pid']) : '';
+        if ($configuredPid === '' || $incomingPid === '' || !hash_equals($configuredPid, $incomingPid)) {
             Log::warning('EPayV2 notify pid mismatch', [
-                'out_trade_no' => $params['out_trade_no'] ?? null,
+                'out_trade_no' => is_scalar($params['out_trade_no'] ?? null) ? (string) $params['out_trade_no'] : null,
             ]);
             return false;
         }
 
-        $outTradeNo = trim((string) ($params['out_trade_no'] ?? ''));
-        $callbackNo = trim((string) ($params['trade_no'] ?? ''));
-        $moneyStr = isset($params['money']) ? trim((string) $params['money']) : '';
+        $outTradeNo = is_scalar($params['out_trade_no'] ?? null) ? trim((string) $params['out_trade_no']) : '';
+        $callbackNo = is_scalar($params['trade_no'] ?? null) ? trim((string) $params['trade_no']) : '';
+        $moneyStr = is_scalar($params['money'] ?? null) ? trim((string) $params['money']) : '';
 
         if ($outTradeNo === '' || $callbackNo === '') {
             return false;
@@ -304,24 +323,141 @@ class Plugin extends AbstractPlugin implements PaymentInterface
             return false;
         }
 
-        // 核验回调支付金额与本地订单应付总额（含手续费）严格一致
+        // 核验本地订单存在、归属当前支付方式且回调金额与应付总额（含手续费）严格一致
         $order = Order::where('trade_no', $outTradeNo)->first();
-        if ($order) {
-            $expectedCents = (int) $order->total_amount + (int) ($order->handling_amount ?? 0);
-            if ($paidCents !== $expectedCents) {
-                Log::error('EPayV2 notify amount mismatch', [
-                    'out_trade_no' => $outTradeNo,
-                    'expected_cents' => $expectedCents,
-                    'paid_cents' => $paidCents,
-                ]);
-                return false;
-            }
+        if (!$order) {
+            Log::warning('EPayV2 notify order not found', [
+                'out_trade_no' => $outTradeNo,
+            ]);
+            return false;
+        }
+
+        $configuredPaymentId = (int) $this->getConfig('id', 0);
+        if ($configuredPaymentId <= 0 || (int) $order->payment_id !== $configuredPaymentId) {
+            Log::warning('EPayV2 notify payment_id mismatch', [
+                'out_trade_no' => $outTradeNo,
+                'configured_payment_id' => $configuredPaymentId,
+                'order_payment_id' => $order->payment_id,
+            ]);
+            return false;
+        }
+
+        $expectedCents = (int) $order->total_amount + (int) ($order->handling_amount ?? 0);
+        if ($paidCents !== $expectedCents) {
+            Log::error('EPayV2 notify amount mismatch', [
+                'out_trade_no' => $outTradeNo,
+                'expected_cents' => $expectedCents,
+                'paid_cents' => $paidCents,
+            ]);
+            return false;
         }
 
         return [
             'trade_no' => $outTradeNo,
             'callback_no' => $callbackNo,
         ];
+    }
+
+    /**
+     * 校验 /api/pay/query 已验签的响应载荷是否与本地订单严格匹配，匹配则返回平台流水号
+     */
+    public static function verifyPaidQueryPayload(array $response, string $configuredPid, Order $order): ?string
+    {
+        if (!is_scalar($response['status'] ?? null) || trim((string) $response['status']) !== '1') {
+            return null;
+        }
+
+        $configuredPid = trim($configuredPid);
+        $incomingPid = is_scalar($response['pid'] ?? null) ? trim((string) $response['pid']) : '';
+        if ($configuredPid === '' || $incomingPid === '' || !hash_equals($configuredPid, $incomingPid)) {
+            return null;
+        }
+
+        $outTradeNo = is_scalar($response['out_trade_no'] ?? null) ? trim((string) $response['out_trade_no']) : '';
+        if ($outTradeNo === '' || !hash_equals((string) $order->trade_no, $outTradeNo)) {
+            return null;
+        }
+
+        $callbackNo = is_scalar($response['trade_no'] ?? null) ? trim((string) $response['trade_no']) : '';
+        if ($callbackNo === '') {
+            return null;
+        }
+
+        $moneyStr = is_scalar($response['money'] ?? null) ? trim((string) $response['money']) : '';
+        $paidCents = EpayV2Client::parseMoneyToCents($moneyStr);
+        $expectedCents = (int) $order->total_amount + (int) ($order->handling_amount ?? 0);
+        if ($paidCents === null || $paidCents <= 0 || $paidCents !== $expectedCents) {
+            return null;
+        }
+
+        return $callbackNo;
+    }
+
+    /**
+     * 主动向支付网关核单补单（带短窗口防抖锁与 RSA 验签），用于同步回跳兜底或异常掉单恢复
+     */
+    public static function reconcilePendingOrder(Order $order, int $timeout = 5): bool
+    {
+        if ((int) $order->status !== Order::STATUS_PENDING || empty($order->payment_id)) {
+            return false;
+        }
+
+        $lockKey = self::RECONCILE_LOCK_PREFIX . $order->trade_no;
+        if (!Cache::add($lockKey, 1, now()->addSeconds(self::RECONCILE_LOCK_SECONDS))) {
+            return false;
+        }
+
+        $payment = Payment::find($order->payment_id);
+        if (!$payment || !$payment->enable || $payment->payment !== 'EPayV2') {
+            return false;
+        }
+
+        $config = is_array($payment->config) ? $payment->config : json_decode((string) $payment->config, true);
+        if (!is_array($config)) {
+            return false;
+        }
+
+        try {
+            $client = new EpayV2Client(
+                (string) ($config['url'] ?? ''),
+                (string) ($config['pid'] ?? ''),
+                (string) ($config['merchant_private_key'] ?? ''),
+                (string) ($config['platform_public_key'] ?? '')
+            );
+            $response = $client->queryOrder((string) $order->trade_no, false, $timeout);
+        } catch (\Throwable $e) {
+            Log::info('EPayV2 active reconcile query skipped or failed', [
+                'trade_no' => $order->trade_no,
+                'message' => $e->getMessage(),
+            ]);
+            return false;
+        }
+
+        $callbackNo = self::verifyPaidQueryPayload($response, (string) ($config['pid'] ?? ''), $order);
+        if ($callbackNo === null) {
+            return false;
+        }
+
+        $orderService = new OrderService($order);
+        return (bool) $orderService->paid($callbackNo);
+    }
+
+    public function resolveNotifyMaxSkew(): int
+    {
+        $raw = $this->getConfig('notify_max_skew', EpayV2Client::DEFAULT_NOTIFY_MAX_CLOCK_SKEW);
+        if (!is_scalar($raw) || trim((string) $raw) === '' || !is_numeric(trim((string) $raw))) {
+            return EpayV2Client::DEFAULT_NOTIFY_MAX_CLOCK_SKEW;
+        }
+
+        $value = (int) trim((string) $raw);
+        if ($value < self::MIN_NOTIFY_CLOCK_SKEW) {
+            return self::MIN_NOTIFY_CLOCK_SKEW;
+        }
+        if ($value > self::MAX_NOTIFY_CLOCK_SKEW) {
+            return self::MAX_NOTIFY_CLOCK_SKEW;
+        }
+
+        return $value;
     }
 
     private function createClient(): EpayV2Client
@@ -445,6 +581,16 @@ class Plugin extends AbstractPlugin implements PaymentInterface
 
     private function detectDeviceType(): string
     {
+        if (function_exists('request')) {
+            $platform = strtolower(trim((string) request()->header('X-Platform', '')));
+            if ($platform === 'android' || $platform === 'ios') {
+                return 'mobile';
+            }
+            if ($platform === 'windows' || $platform === 'macos' || $platform === 'linux') {
+                return 'pc';
+            }
+        }
+
         $ua = function_exists('request') ? (string) request()->userAgent() : '';
         if (stripos($ua, 'MicroMessenger') !== false) {
             return 'wechat';

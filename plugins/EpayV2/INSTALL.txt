@@ -1,0 +1,58 @@
+EPay V2 (RSA) 独立插件包
+版本：1.0.3
+插件代码：epay_v2
+打包日期：2026-12-03
+
+更新说明（1.0.3）
+- 异步通知补齐订单 payment_id 归属校验、畸形数组参数 is_scalar 防护、金额分值转换整数溢出防护，并将 notify_max_skew 统一夹逼至 300~604800 秒（留空默认 86400 秒）。
+- BridgeController 自动 POST 中转页将 CSP form-action 精确锁定到当前校验通过的网关 Origin，并在订单已非待支付状态时自动 302 回订单详情页，防止重复拉起支付。
+- EpayV2Client 新增 queryOrder()（/api/pay/query 双向 RSA 验签主动查单），同步回跳中转页支持短窗口防抖的主动核单补单兜底。
+- 新增登录态本地二维码接口 /api/v1/user/payment/epay-v2/qrcode，配合前端支持统一下单网页模式的二维码收银弹窗。
+- 默认商品名称去除空格（站点名称-订单号），减少下游易支付 GET 回跳编码差异。
+
+更新说明（1.0.2）
+- 将 routes/api.php 匿名闭包迁移为 Controllers/BridgeController.php，兼容 php artisan route:cache 并挂载限流与严格安全响应头。
+- 优化统一下单（/api/pay/create）对移动/桌面 App 请求头（X-Platform）的设备识别、多 IP 容灾解析及跳转协议校验。
+- 新增可配置异步回调时间容忍窗口（notify_max_skew，默认 86400 秒），避免支付平台延迟重试或人工补发通知被拒。
+- 修复 submit 模式未配置 app_url 时返回空 origin 的问题，以及同步回跳保留 trade_status 参数供 App 识别。
+
+更新说明（1.0.1）
+- 页面跳转支付（submit 模式）升级为「服务端缓存 + 自动 POST 表单中转」
+  （/api/v1/guest/payment/epay-v2/submit/{token}），修复伍拾支付等 ThinkPHP
+  路由网关在 GET 请求下出现「RSA签名校验失败」的问题，同时避免 URL 暴露签名串。
+- 自动提交页强制启用每次请求独立 CSP nonce、严格 HTML 转义、禁止缓存及超时 410 提示。
+
+运行要求
+1. 兼容 XBoard 插件系统（提供 AbstractPlugin、PaymentInterface、
+   available_payment_methods 钩子及插件 routes/api.php 路由加载）。
+2. PHP 8.2 及以上，启用 OpenSSL、cURL、mbstring、JSON（后台上传需 ZIP 扩展）。
+3. 复用 XBoard 现有 Laravel/Redis/BaconQrCode 依赖，无需额外 Composer 安装或数据库迁移。
+
+安装 / 升级步骤
+1. 在 XBoard 管理后台打开「插件管理 → 上传插件」，选择本 ZIP 文件上传。
+   （若已安装旧版本，1.0.3 版本高于旧版，可直接覆盖升级。）
+2. 找到「EPay V2 (RSA)」，点击安装并启用（升级则保持启用即可）。
+3. 在「支付配置」中添加/编辑支付方式，支付接口选择 EPayV2：
+   - 通知域名：留空或填本站域名（切勿填支付平台域名）
+   - 支付网关地址：填支付平台根地址（如 https://50pay.xingaochengtai.com）
+   - 商户ID / 商户私钥 / 平台公钥：从支付平台商户后台 API 信息获取
+   - 支付方式 (type)：填单个渠道（如 alipay / wxpay / usdt），或留空跳平台收银台
+   - 接口模式：推荐「页面跳转支付 (/api/pay/submit · 推荐)」；如需扫码测试可选「统一下单网页 (/api/pay/create · 支持二维码)」
+4. 若使用 Octane（如 Docker 部署），执行路由清缓存并重载工作进程：
+   php artisan route:clear && php artisan octane:reload
+
+手动部署
+将 ZIP 中的 EpayV2 目录完整解压到目标项目的 plugins/ 目录
+（最终路径为 plugins/EpayV2/Plugin.php），注意保留 Controllers/、Library/ 和 routes/，
+并在后台启用插件、重载 Octane。
+
+包内文件
+EpayV2/Plugin.php                       支付插件主入口
+EpayV2/config.json                      插件元数据（1.0.3）
+EpayV2/Controllers/BridgeController.php POST 表单中转、同步回跳核单与本地二维码控制器
+EpayV2/Library/EpayV2Client.php         SHA256WithRSA 签名、验签与网关客户端（含查单）
+EpayV2/routes/api.php                   中转与二维码路由注册
+EpayV2/README.md                        配置与密钥获取说明
+EpayV2/INSTALL.txt                      本安装与升级说明
+
+本包不包含任何 .env、数据库备份或商户私钥凭据。

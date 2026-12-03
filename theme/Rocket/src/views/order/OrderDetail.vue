@@ -1,7 +1,7 @@
 <template>
   <div class="page order-detail-page">
     <div class="page-header">
-      <button type="button" class="btn-back" @click="router.push('/orders')">
+      <button type="button" class="btn-back" @click="router.push('/order')">
         <Icon name="arrow-left" :size="18" />
         <span>返回订单列表</span>
       </button>
@@ -83,6 +83,15 @@
               <button type="button" class="btn btn--primary btn--sm" :disabled="checkingNow" @click="manualCheckStatus">
                 <Icon name="refresh" :size="14" :class="{ 'anim-spin': checkingNow }" />
                 <span>{{ checkingNow ? '查询中...' : '我已完成支付' }}</span>
+              </button>
+              <button
+                v-if="qrText"
+                type="button"
+                class="btn btn--outline btn--sm"
+                @click="openQrModal(qrText)"
+              >
+                <Icon name="qr" :size="14" />
+                <span>查看支付二维码</span>
               </button>
               <button
                 v-if="lastPayUrl"
@@ -211,6 +220,66 @@
       </div>
     </div>
 
+    <!-- Custom QR Code Payment Modal -->
+    <Teleport to="body">
+      <div v-if="showQrModal" class="modal-overlay" @click.self="showQrModal = false">
+        <div class="modal-content qr-pay-modal" role="dialog" aria-modal="true" aria-label="扫码支付">
+          <div class="modal-header">
+            <h3>扫码支付</h3>
+            <button type="button" class="close-btn" @click="showQrModal = false" aria-label="关闭">
+              <Icon name="x" :size="20" />
+            </button>
+          </div>
+          <div class="modal-body qr-pay-body">
+            <div class="qr-amount-row">
+              <span class="qr-amount-label">实付金额</span>
+              <strong class="qr-amount-value">¥{{ formatYuan(payableAmount) }}</strong>
+            </div>
+
+            <div class="qr-box">
+              <div v-if="qrLoading" class="qr-placeholder">
+                <div class="anim-spin"><Icon name="loader" :size="28" /></div>
+                <span>正在生成支付二维码...</span>
+              </div>
+              <div v-else-if="qrError" class="qr-placeholder qr-placeholder--error">
+                <Icon name="alert-circle" :size="26" class="text-danger" />
+                <span>{{ qrError }}</span>
+                <button type="button" class="btn btn--outline btn--sm" @click="loadQrImage(qrText)">重试生成</button>
+              </div>
+              <img v-else-if="qrImage" :src="qrImage" alt="支付二维码" class="qr-image" />
+            </div>
+
+            <div class="qr-poll-hint">
+              <span class="poll-dot"></span>
+              <span>请使用对应支付 App 扫码付款，完成后本页将自动确认开通</span>
+            </div>
+
+            <div class="qr-actions">
+              <button type="button" class="btn btn--primary w-full" :disabled="checkingNow" @click="manualCheckStatus">
+                <Icon name="refresh" :size="15" :class="{ 'anim-spin': checkingNow }" />
+                <span>{{ checkingNow ? '查询中...' : '我已完成支付' }}</span>
+              </button>
+              <div class="qr-actions-sub">
+                <button
+                  v-if="isAllowedPayUrl(qrText)"
+                  type="button"
+                  class="btn btn--outline btn--sm flex-1"
+                  @click="openQrDirectLink"
+                >
+                  <Icon name="arrow-up-right" :size="14" />
+                  <span>直接拉起支付</span>
+                </button>
+                <button type="button" class="btn btn--outline btn--sm flex-1" @click="copyQrText">
+                  <Icon :name="qrCopied ? 'check' : 'copy'" :size="14" />
+                  <span>{{ qrCopied ? '已复制链接' : '复制支付链接' }}</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </Teleport>
+
     <!-- Custom Cancel Confirmation Modal -->
     <Teleport to="body">
       <div v-if="showCancelConfirm" class="modal-overlay" @click.self="showCancelConfirm = false">
@@ -238,11 +307,19 @@
 </template>
 
 <script setup>
-import { computed, ref, onMounted, onUnmounted } from 'vue'
+import { computed, ref, watch, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import Icon from '@/components/ui/Icon.vue'
-import { getOrderDetail, getPaymentMethod, checkout, cancelOrder, checkOrder } from '@/api/user'
+import { getOrderDetail, getPaymentMethod, checkout, cancelOrder, checkOrder, getPaymentQrCode } from '@/api/user'
 import { listFromPayload, objectFromPayload, unwrapPayload } from '@/api/normalizers'
+import {
+  isAllowedPayUrl,
+  parseCheckoutResult,
+  openPendingPayWindow,
+  closePendingPayWindow,
+  navigatePayWindow,
+  consumePendingQr
+} from '@/utils/paymentFlow'
 import { useAppStore } from '@/stores/app'
 import { useUserStore } from '@/stores/user'
 
@@ -251,7 +328,11 @@ const router = useRouter()
 const app = useAppStore()
 const user = useUserStore()
 
-const tradeNo = String(route.params.tradeNo || '')
+const tradeNo = computed(() => String(route.params.tradeNo || ''))
+const hasReturnSuccessSignal = computed(() => {
+  const status = String(route.query.trade_status || '').toUpperCase()
+  return status === 'TRADE_SUCCESS' || status === 'TRADE_FINISHED'
+})
 const loading = ref(true)
 const error = ref(null)
 const order = ref(null)
@@ -260,13 +341,23 @@ const paymentMethods = ref([])
 const selectedPaymentId = ref(null)
 const processing = ref(false)
 const checkingNow = ref(false)
-const awaitingPayment = ref(route.query.awaiting === '1')
+const awaitingPayment = ref(route.query.awaiting === '1' || hasReturnSuccessSignal.value)
 const lastPayUrl = ref('')
 const showCancelConfirm = ref(false)
 
+// QR Payment Modal State
+const showQrModal = ref(false)
+const qrText = ref('')
+const qrImage = ref('')
+const qrLoading = ref(false)
+const qrError = ref('')
+const qrCopied = ref(false)
+
 let pollTimer = null
+let deferredInitTimer = null
 let pollInFlight = false
 let announcedCompletion = false
+let isUnloading = false
 
 const isFreeOrder = computed(() => Number(order.value?.total_amount || 0) <= 0)
 const payableAmount = computed(() => {
@@ -310,12 +401,12 @@ function startPolling() {
 }
 
 async function pollOrderStatus(isManual = false) {
-  if (pollInFlight || !tradeNo) return
+  if (pollInFlight || !tradeNo.value) return
   pollInFlight = true
   if (isManual) checkingNow.value = true
 
   try {
-    const res = await checkOrder(tradeNo)
+    const res = await checkOrder(tradeNo.value)
     const rawStatus = unwrapPayload(res)
     const nextStatus = Number(rawStatus)
     if (!Number.isFinite(nextStatus)) return
@@ -326,27 +417,33 @@ async function pollOrderStatus(isManual = false) {
       if (nextStatus === 3 && !announcedCompletion) {
         announcedCompletion = true
         awaitingPayment.value = false
+        showQrModal.value = false
         stopPolling()
         user.fetchAll().catch(() => {})
         app.showToast('支付成功！套餐已自动开通', 'success')
       } else if (nextStatus === 1) {
+        showQrModal.value = false
         app.showToast('已收到付款，正在为您开通套餐...', 'success')
         startPolling()
       } else if (nextStatus === 2) {
         awaitingPayment.value = false
+        showQrModal.value = false
         stopPolling()
         app.showToast('订单已取消', 'warning')
       } else if (nextStatus === 4) {
         awaitingPayment.value = false
+        showQrModal.value = false
         stopPolling()
         user.fetchAll().catch(() => {})
         app.showToast('订单已完成折算', 'success')
       }
     } else if (isManual) {
       if (nextStatus === 3) {
+        showQrModal.value = false
         app.showToast('订单已完成支付并开通', 'success')
         stopPolling()
       } else if (nextStatus === 1) {
+        showQrModal.value = false
         app.showToast('已收到付款，套餐正在开通中，请稍候几秒', 'info')
       } else if (nextStatus === 0) {
         app.showToast('暂未检测到到账回调，如刚完成付款请稍等几秒再试', 'info')
@@ -366,33 +463,70 @@ function manualCheckStatus() {
   pollOrderStatus(true)
 }
 
-function handleVisibilityChange() {
-  if (document.visibilityState === 'visible' && order.value && (order.value.status === 0 || order.value.status === 1)) {
+function clearDeferredInit() {
+  if (deferredInitTimer) {
+    clearTimeout(deferredInitTimer)
+    deferredInitTimer = null
+  }
+}
+
+function refreshOnReturn() {
+  isUnloading = false
+  clearDeferredInit()
+  if (!order.value || error.value) {
+    fetchDetail()
+    return
+  }
+  if (order.value.status === 0 || order.value.status === 1) {
     pollOrderStatus(false)
   }
 }
 
+function handleVisibilityChange() {
+  if (document.visibilityState === 'visible') {
+    refreshOnReturn()
+  }
+}
+
+function handlePageShow(event) {
+  if (event?.persisted || !order.value || error.value || order.value?.status === 0 || order.value?.status === 1) {
+    refreshOnReturn()
+  }
+}
+
+function handlePageHide() {
+  isUnloading = true
+  clearDeferredInit()
+}
+
 async function fetchDetail({ silent = false } = {}) {
+  if (!tradeNo.value) return
   if (!silent) {
     loading.value = true
     error.value = null
   }
   try {
-    const res = await getOrderDetail(tradeNo)
+    const res = await getOrderDetail(tradeNo.value)
     const data = objectFromPayload(res, null)
     order.value = data
+    error.value = null
 
     if (data?.status === 0 && !isFreeOrder.value && paymentMethods.value.length === 0) {
       await fetchPaymentMethods()
     }
 
     if (data?.status === 0 || data?.status === 1) {
+      if (hasReturnSuccessSignal.value) {
+        awaitingPayment.value = true
+      }
       startPolling()
     } else {
       stopPolling()
+      showQrModal.value = false
       if (data?.status === 3) {
         awaitingPayment.value = false
-        if (!silent && route.query.awaiting === '1' && !announcedCompletion) {
+        const shouldAnnounce = !silent && (route.query.awaiting === '1' || hasReturnSuccessSignal.value) && !announcedCompletion
+        if (shouldAnnounce) {
           announcedCompletion = true
           user.fetchAll().catch(() => {})
           app.showToast('支付成功！套餐已自动开通', 'success')
@@ -402,7 +536,8 @@ async function fetchDetail({ silent = false } = {}) {
       }
     }
   } catch (err) {
-    if (!silent) {
+    // 页面正在跳往支付网关导致请求被浏览器中止时，不覆盖为错误页，避免 Safari 返回看到报错
+    if (!silent && !isUnloading) {
       error.value = err.message || '无法获取订单详情'
     }
   } finally {
@@ -425,54 +560,113 @@ async function fetchPaymentMethods() {
   }
 }
 
-function isAllowedPayUrl(url) {
-  return typeof url === 'string' && /^(https?:\/\/|\/api\/|alipays?:\/\/|weixin:\/\/)/i.test(url.trim())
+async function loadQrImage(text) {
+  if (!text) return
+  qrLoading.value = true
+  qrError.value = ''
+  try {
+    const res = await getPaymentQrCode({ text, size: 280 })
+    const img = res?.image || res?.data?.image || ''
+    if (typeof img === 'string' && img.startsWith('data:image/svg+xml;base64,')) {
+      qrImage.value = img
+    } else {
+      qrError.value = '二维码生成结果异常，请重试或直接打开支付链接'
+    }
+  } catch (err) {
+    qrError.value = err?.message || '生成二维码失败，请重试'
+  } finally {
+    qrLoading.value = false
+  }
+}
+
+function openQrModal(text) {
+  const cleaned = String(text || '').trim()
+  if (!cleaned) return
+  qrText.value = cleaned
+  qrCopied.value = false
+  showQrModal.value = true
+  awaitingPayment.value = true
+  startPolling()
+  loadQrImage(cleaned)
+}
+
+function openQrDirectLink() {
+  if (!isAllowedPayUrl(qrText.value)) return
+  if (!navigatePayWindow(null, qrText.value)) {
+    window.location.href = qrText.value.trim()
+  }
+}
+
+async function copyQrText() {
+  if (!qrText.value) return
+  try {
+    await navigator.clipboard.writeText(qrText.value)
+    qrCopied.value = true
+    app.showToast('支付链接已复制', 'success')
+    setTimeout(() => { qrCopied.value = false }, 2200)
+  } catch {
+    app.showToast('复制失败，请长按链接手动复制', 'warning')
+  }
 }
 
 function reopenPayUrl() {
   if (!isAllowedPayUrl(lastPayUrl.value)) return
-  const opened = window.open(lastPayUrl.value, '_blank', 'noopener,noreferrer')
-  if (!opened) {
-    window.location.href = lastPayUrl.value
+  if (!navigatePayWindow(null, lastPayUrl.value)) {
+    window.location.href = lastPayUrl.value.trim()
   }
 }
 
 async function handleCheckout() {
   if (!isFreeOrder.value && !selectedPaymentId.value) return
   processing.value = true
+  const preOpenedWin = !isFreeOrder.value ? openPendingPayWindow() : null
+  let winNavigated = false
+
   try {
     const res = await checkout({
-      trade_no: tradeNo,
+      trade_no: tradeNo.value,
       method: selectedPaymentId.value || ''
     })
 
-    const payData = unwrapPayload(res)
+    const { payType, payData } = parseCheckoutResult(res)
 
-    if (payData === true) {
+    if (payType === -1 || payData === true) {
+      closePendingPayWindow(preOpenedWin)
       app.showToast('下单成功，正在开通套餐...', 'success')
       await fetchDetail({ silent: true })
       startPolling()
       return
     }
 
+    if (payType === 0 && typeof payData === 'string' && payData.trim()) {
+      closePendingPayWindow(preOpenedWin)
+      openQrModal(payData.trim())
+      return
+    }
+
     if (typeof payData === 'string' && isAllowedPayUrl(payData)) {
-      lastPayUrl.value = payData
+      lastPayUrl.value = payData.trim()
       awaitingPayment.value = true
       startPolling()
 
-      const opened = window.open(payData, '_blank', 'noopener,noreferrer')
-      if (opened) {
+      if (navigatePayWindow(preOpenedWin, payData)) {
+        winNavigated = true
         app.showToast('已在新窗口打开支付页面，付款后本页将自动确认', 'success')
       } else {
         app.showToast('正在跳转支付页面...', 'success')
-        window.location.href = payData
+        isUnloading = true
+        window.location.href = payData.trim()
       }
     } else {
+      closePendingPayWindow(preOpenedWin)
       awaitingPayment.value = true
       startPolling()
       app.showToast('已发起支付请求，正在等待支付确认', 'success')
     }
   } catch (err) {
+    if (!winNavigated) {
+      closePendingPayWindow(preOpenedWin)
+    }
     app.showToast(err.message || '发起支付失败', 'error')
   } finally {
     processing.value = false
@@ -482,8 +676,9 @@ async function handleCheckout() {
 async function handleCancel() {
   processing.value = true
   try {
-    await cancelOrder({ trade_no: tradeNo })
+    await cancelOrder({ trade_no: tradeNo.value })
     showCancelConfirm.value = false
+    showQrModal.value = false
     awaitingPayment.value = false
     stopPolling()
     app.showToast('订单已取消', 'success')
@@ -527,14 +722,49 @@ function formatDate(timestamp) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')} ${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`
 }
 
+watch(
+  () => route.params.tradeNo,
+  (nextNo, prevNo) => {
+    if (nextNo && nextNo !== prevNo) {
+      announcedCompletion = false
+      showQrModal.value = false
+      qrText.value = ''
+      qrImage.value = ''
+      lastPayUrl.value = ''
+      awaitingPayment.value = route.query.awaiting === '1' || hasReturnSuccessSignal.value
+      fetchDetail()
+    }
+  }
+)
+
 onMounted(() => {
-  fetchDetail()
+  const pendingQr = consumePendingQr(tradeNo.value)
+  if (route.query.nav === '1') {
+    // 移动端同页跳往支付网关前短暂延迟拉取详情，避免触发 499 请求中断
+    deferredInitTimer = setTimeout(() => {
+      deferredInitTimer = null
+      if (!isUnloading) {
+        fetchDetail()
+      }
+    }, 900)
+  } else {
+    fetchDetail().then(() => {
+      if (pendingQr && order.value?.status === 0) {
+        openQrModal(pendingQr)
+      }
+    })
+  }
   document.addEventListener('visibilitychange', handleVisibilityChange)
+  window.addEventListener('pageshow', handlePageShow)
+  window.addEventListener('pagehide', handlePageHide)
 })
 
 onUnmounted(() => {
   stopPolling()
+  clearDeferredInit()
   document.removeEventListener('visibilitychange', handleVisibilityChange)
+  window.removeEventListener('pageshow', handlePageShow)
+  window.removeEventListener('pagehide', handlePageHide)
 })
 </script>
 
@@ -706,6 +936,7 @@ onUnmounted(() => {
 }
 
 .w-full { width: 100%; }
+.flex-1 { flex: 1; }
 .mt-2 { margin-top: 8px; }
 .confirm-modal { max-width: 420px; }
 .confirm-text {
@@ -713,5 +944,82 @@ onUnmounted(() => {
   font-size: var(--fs-sm);
   color: var(--c-text-2);
   line-height: 1.65;
+}
+
+/* QR Payment Modal */
+.qr-pay-modal { max-width: 390px; }
+.qr-pay-body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+}
+.qr-amount-row {
+  width: 100%;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 10px 14px;
+  border-radius: var(--r-md);
+  background: var(--c-bg-elevated);
+  border: 1px solid var(--c-border);
+}
+.qr-amount-label { font-size: var(--fs-sm); color: var(--c-text-2); }
+.qr-amount-value {
+  font-size: 1.35rem;
+  font-weight: 800;
+  color: var(--c-primary);
+  font-variant-numeric: tabular-nums;
+}
+.qr-box {
+  width: 244px;
+  height: 244px;
+  border-radius: var(--r-md);
+  background: #ffffff;
+  border: 1px solid var(--c-border);
+  padding: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 6px 20px rgba(15, 23, 42, 0.06);
+}
+.qr-image {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+.qr-placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  text-align: center;
+  font-size: var(--fs-xs);
+  color: #475569;
+  padding: 12px;
+}
+.qr-placeholder--error { color: var(--c-danger); }
+.qr-poll-hint {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--fs-xs);
+  color: var(--c-text-2);
+  line-height: 1.5;
+  text-align: left;
+  width: 100%;
+}
+.qr-actions {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.qr-actions-sub {
+  width: 100%;
+  display: flex;
+  gap: 8px;
 }
 </style>

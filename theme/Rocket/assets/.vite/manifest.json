@@ -1,6 +1,6 @@
 {
-  "_CaptchaWidget.BIupRvWf.js": {
-    "file": "assets/CaptchaWidget.BIupRvWf.js",
+  "_CaptchaWidget.vxqRPQ13.js": {
+    "file": "assets/CaptchaWidget.vxqRPQ13.js",
     "name": "CaptchaWidget",
     "imports": [
       "index.html"
@@ -21,6 +21,10 @@
     "file": "assets/normalizers.DyFyopsQ.js",
     "name": "normalizers"
   },
+  "_paymentFlow.D7Y1k4h3.js": {
+    "file": "assets/paymentFlow.D7Y1k4h3.js",
+    "name": "paymentFlow"
+  },
   "_subscriptionFormat.2dygG17I.js": {
     "file": "assets/subscriptionFormat.2dygG17I.js",
     "name": "subscriptionFormat",
@@ -28,20 +32,20 @@
       "index.html"
     ]
   },
-  "_user.BBgR5Xx1.js": {
-    "file": "assets/user.BBgR5Xx1.js",
-    "name": "user",
-    "imports": [
-      "index.html",
-      "_user.yKNm-Eqq.js",
-      "_normalizers.DyFyopsQ.js"
-    ]
-  },
-  "_user.yKNm-Eqq.js": {
-    "file": "assets/user.yKNm-Eqq.js",
+  "_user.CH3BIt6a.js": {
+    "file": "assets/user.CH3BIt6a.js",
     "name": "user",
     "imports": [
       "index.html"
+    ]
+  },
+  "_user.DA-vRFCI.js": {
+    "file": "assets/user.DA-vRFCI.js",
+    "name": "user",
+    "imports": [
+      "index.html",
+      "_user.CH3BIt6a.js",
+      "_normalizers.DyFyopsQ.js"
     ]
   },
   "index.html": {
@@ -79,50 +83,50 @@
     "src": "src/assets/images/promo_gift.png"
   },
   "src/components/layout/AppLayout.vue": {
-    "file": "assets/AppLayout.DhaCfruH.js",
+    "file": "assets/AppLayout.KUNxwS0t.js",
     "name": "AppLayout",
     "src": "src/components/layout/AppLayout.vue",
     "isDynamicEntry": true,
     "imports": [
       "index.html",
       "_i18n.Df0sSVAC.js",
-      "_user.BBgR5Xx1.js",
-      "_user.yKNm-Eqq.js",
+      "_user.DA-vRFCI.js",
+      "_user.CH3BIt6a.js",
       "_normalizers.DyFyopsQ.js"
     ]
   },
   "src/views/auth/Forget.vue": {
-    "file": "assets/Forget.BqXbe0fw.js",
+    "file": "assets/Forget.BiCHxZ5Q.js",
     "name": "Forget",
     "src": "src/views/auth/Forget.vue",
     "isDynamicEntry": true,
     "imports": [
       "index.html",
-      "_CaptchaWidget.BIupRvWf.js"
+      "_CaptchaWidget.vxqRPQ13.js"
     ]
   },
   "src/views/auth/Login.vue": {
-    "file": "assets/Login.ToBfXyQP.js",
+    "file": "assets/Login.3QxHXYFx.js",
     "name": "Login",
     "src": "src/views/auth/Login.vue",
     "isDynamicEntry": true,
     "imports": [
       "index.html",
-      "_CaptchaWidget.BIupRvWf.js"
+      "_CaptchaWidget.vxqRPQ13.js"
     ]
   },
   "src/views/auth/Register.vue": {
-    "file": "assets/Register.Bd6KDz6B.js",
+    "file": "assets/Register.CRwSZtZx.js",
     "name": "Register",
     "src": "src/views/auth/Register.vue",
     "isDynamicEntry": true,
     "imports": [
       "index.html",
-      "_CaptchaWidget.BIupRvWf.js"
+      "_CaptchaWidget.vxqRPQ13.js"
     ]
   },
   "src/views/dashboard/Dashboard.vue": {
-    "file": "assets/Dashboard.IT9VF0kf.js",
+    "file": "assets/Dashboard.CazUKaI_.js",
     "name": "Dashboard",
     "src": "src/views/dashboard/Dashboard.vue",
     "isDynamicEntry": true,
@@ -130,8 +134,8 @@
       "index.html",
       "_subscriptionFormat.2dygG17I.js",
       "_clipboard.BlfUBHzC.js",
-      "_user.BBgR5Xx1.js",
-      "_user.yKNm-Eqq.js",
+      "_user.DA-vRFCI.js",
+      "_user.CH3BIt6a.js",
       "_normalizers.DyFyopsQ.js"
     ],
     "assets": [
@@ -140,25 +144,25 @@
     ]
   },
   "src/views/gift/GiftCard.vue": {
-    "file": "assets/GiftCard.CK-OZsOU.js",
+    "file": "assets/GiftCard.B2uBU4bh.js",
     "name": "GiftCard",
     "src": "src/views/gift/GiftCard.vue",
     "isDynamicEntry": true,
     "imports": [
       "index.html",
-      "_user.yKNm-Eqq.js",
+      "_user.CH3BIt6a.js",
       "_normalizers.DyFyopsQ.js",
-      "_user.BBgR5Xx1.js"
+      "_user.DA-vRFCI.js"
     ]
   },
   "src/views/home/Home.vue": {
-    "file": "assets/Home.CJBcYbmJ.js",
+    "file": "assets/Home.ChXFDcWG.js",
     "name": "Home",
     "src": "src/views/home/Home.vue",
     "isDynamicEntry": true,
     "imports": [
       "index.html",
-      "_user.yKNm-Eqq.js"
+      "_user.CH3BIt6a.js"
     ],
     "assets": [
       "assets/apps-wall-clean.BfPJ0aHq.webp"
@@ -169,119 +173,121 @@
     "src": "src/views/home/apps-wall-clean.webp"
   },
   "src/views/invite/Invite.vue": {
-    "file": "assets/Invite.CVwVBcsI.js",
+    "file": "assets/Invite.BiREU0uP.js",
     "name": "Invite",
     "src": "src/views/invite/Invite.vue",
     "isDynamicEntry": true,
     "imports": [
       "index.html",
-      "_user.yKNm-Eqq.js",
+      "_user.CH3BIt6a.js",
       "_normalizers.DyFyopsQ.js",
-      "_user.BBgR5Xx1.js",
+      "_user.DA-vRFCI.js",
       "_clipboard.BlfUBHzC.js"
     ]
   },
   "src/views/knowledge/Knowledge.vue": {
-    "file": "assets/Knowledge.xDIvvyO4.js",
+    "file": "assets/Knowledge.CkSdsC9t.js",
     "name": "Knowledge",
     "src": "src/views/knowledge/Knowledge.vue",
     "isDynamicEntry": true,
     "imports": [
-      "_user.yKNm-Eqq.js",
+      "_user.CH3BIt6a.js",
       "_normalizers.DyFyopsQ.js",
       "index.html",
       "_i18n.Df0sSVAC.js"
     ]
   },
   "src/views/order/OrderDetail.vue": {
-    "file": "assets/OrderDetail.8VMWIjs-.js",
+    "file": "assets/OrderDetail.dj3T5s5o.js",
     "name": "OrderDetail",
     "src": "src/views/order/OrderDetail.vue",
     "isDynamicEntry": true,
     "imports": [
       "index.html",
-      "_user.yKNm-Eqq.js",
+      "_user.CH3BIt6a.js",
       "_normalizers.DyFyopsQ.js",
-      "_user.BBgR5Xx1.js"
+      "_paymentFlow.D7Y1k4h3.js",
+      "_user.DA-vRFCI.js"
     ]
   },
   "src/views/order/Orders.vue": {
-    "file": "assets/Orders.BXz3luOx.js",
+    "file": "assets/Orders.DodSYMx_.js",
     "name": "Orders",
     "src": "src/views/order/Orders.vue",
     "isDynamicEntry": true,
     "imports": [
       "index.html",
-      "_user.yKNm-Eqq.js",
+      "_user.CH3BIt6a.js",
       "_normalizers.DyFyopsQ.js"
     ]
   },
   "src/views/profile/Profile.vue": {
-    "file": "assets/Profile.mR6bU4y0.js",
+    "file": "assets/Profile.BtUMDcFf.js",
     "name": "Profile",
     "src": "src/views/profile/Profile.vue",
     "isDynamicEntry": true,
     "imports": [
       "index.html",
       "_subscriptionFormat.2dygG17I.js",
-      "_user.BBgR5Xx1.js",
+      "_user.DA-vRFCI.js",
       "_normalizers.DyFyopsQ.js",
       "_clipboard.BlfUBHzC.js",
-      "_user.yKNm-Eqq.js"
+      "_user.CH3BIt6a.js"
     ]
   },
   "src/views/server/Servers.vue": {
-    "file": "assets/Servers.BcANCDgs.js",
+    "file": "assets/Servers.CUIy0tn3.js",
     "name": "Servers",
     "src": "src/views/server/Servers.vue",
     "isDynamicEntry": true,
     "imports": [
-      "_user.yKNm-Eqq.js",
+      "_user.CH3BIt6a.js",
       "_normalizers.DyFyopsQ.js",
       "index.html"
     ]
   },
   "src/views/shop/Shop.vue": {
-    "file": "assets/Shop.lR8IkY4_.js",
+    "file": "assets/Shop.loRNtOxB.js",
     "name": "Shop",
     "src": "src/views/shop/Shop.vue",
     "isDynamicEntry": true,
     "imports": [
       "index.html",
-      "_user.yKNm-Eqq.js",
+      "_user.CH3BIt6a.js",
       "_normalizers.DyFyopsQ.js",
-      "_user.BBgR5Xx1.js"
+      "_paymentFlow.D7Y1k4h3.js",
+      "_user.DA-vRFCI.js"
     ]
   },
   "src/views/ticket/TicketDetail.vue": {
-    "file": "assets/TicketDetail.nv8t0wqw.js",
+    "file": "assets/TicketDetail.BJVEtEWV.js",
     "name": "TicketDetail",
     "src": "src/views/ticket/TicketDetail.vue",
     "isDynamicEntry": true,
     "imports": [
       "index.html",
-      "_user.yKNm-Eqq.js",
+      "_user.CH3BIt6a.js",
       "_normalizers.DyFyopsQ.js"
     ]
   },
   "src/views/ticket/Tickets.vue": {
-    "file": "assets/Tickets.BXC54Gul.js",
+    "file": "assets/Tickets.D7B90N_f.js",
     "name": "Tickets",
     "src": "src/views/ticket/Tickets.vue",
     "isDynamicEntry": true,
     "imports": [
       "index.html",
-      "_user.yKNm-Eqq.js",
+      "_user.CH3BIt6a.js",
       "_normalizers.DyFyopsQ.js"
     ]
   },
   "src/views/traffic/Traffic.vue": {
-    "file": "assets/Traffic.lTO2xxJC.js",
+    "file": "assets/Traffic.Bf6JSzMH.js",
     "name": "Traffic",
     "src": "src/views/traffic/Traffic.vue",
     "isDynamicEntry": true,
     "imports": [
-      "_user.yKNm-Eqq.js",
+      "_user.CH3BIt6a.js",
       "_normalizers.DyFyopsQ.js",
       "index.html"
     ]

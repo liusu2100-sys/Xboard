@@ -8,6 +8,7 @@ class EpayV2Client
 {
     public const SIGN_TYPE = 'RSA';
     public const DEFAULT_MAX_CLOCK_SKEW = 300;
+    public const DEFAULT_NOTIFY_MAX_CLOCK_SKEW = 86400;
 
     private string $gatewayUrl;
     private string $pid;
@@ -82,7 +83,37 @@ class EpayV2Client
      */
     public function createOrder(array $params, int $timeout = 15): array
     {
-        $endpoint = $this->gatewayUrl . '/api/pay/create';
+        return $this->postSignedEndpoint('/api/pay/create', $params, $timeout, 'createOrder', '下单失败');
+    }
+
+    /**
+     * 调用订单查询接口 (/api/pay/query) 并校验平台 RSA 响应签名
+     */
+    public function queryOrder(string $tradeNo, bool $isPlatformTradeNo = false, int $timeout = 10): array
+    {
+        $tradeNo = trim($tradeNo);
+        if ($tradeNo === '' || !preg_match('/^[A-Za-z0-9_-]{1,64}$/', $tradeNo)) {
+            throw new \InvalidArgumentException('订单号格式无效');
+        }
+
+        $params = $isPlatformTradeNo
+            ? ['trade_no' => $tradeNo]
+            : ['out_trade_no' => $tradeNo];
+
+        return $this->postSignedEndpoint('/api/pay/query', $params, $timeout, 'queryOrder', '查单失败');
+    }
+
+    /**
+     * 向支付网关发起带 RSA 签名的 POST 请求并校验平台 RSA 响应签名
+     */
+    private function postSignedEndpoint(
+        string $path,
+        array $params,
+        int $timeout,
+        string $logTag,
+        string $defaultErrorPrefix
+    ): array {
+        $endpoint = $this->gatewayUrl . $path;
         $resolvedTarget = $this->resolveAndValidateExternalEndpoint($endpoint);
         $signedParams = $this->buildSignedRequestParams($params);
 
@@ -91,13 +122,14 @@ class EpayV2Client
             throw new \RuntimeException('初始化网络请求失败');
         }
 
+        $effectiveTimeout = max(3, min($timeout, 30));
         $curlOptions = [
             CURLOPT_POST => true,
             CURLOPT_POSTFIELDS => http_build_query($signedParams),
             CURLOPT_RETURNTRANSFER => true,
             CURLOPT_HEADER => false,
-            CURLOPT_CONNECTTIMEOUT => 10,
-            CURLOPT_TIMEOUT => $timeout,
+            CURLOPT_CONNECTTIMEOUT => min(10, $effectiveTimeout),
+            CURLOPT_TIMEOUT => $effectiveTimeout,
             CURLOPT_FOLLOWLOCATION => false,
             CURLOPT_MAXREDIRS => 0,
             CURLOPT_PROTOCOLS => CURLPROTO_HTTPS | CURLPROTO_HTTP,
@@ -125,7 +157,7 @@ class EpayV2Client
         curl_close($ch);
 
         if ($rawResponse === false || $curlErrno !== 0) {
-            Log::error('EPayV2 createOrder network error', [
+            Log::error("EPayV2 {$logTag} network error", [
                 'errno' => $curlErrno,
                 'error' => $curlError,
             ]);
@@ -133,7 +165,7 @@ class EpayV2Client
         }
 
         if ($httpCode < 200 || $httpCode >= 300) {
-            Log::error('EPayV2 createOrder unexpected HTTP status', [
+            Log::error("EPayV2 {$logTag} unexpected HTTP status", [
                 'http_code' => $httpCode,
             ]);
             throw new \RuntimeException('支付网关响应异常');
@@ -141,22 +173,22 @@ class EpayV2Client
 
         $decoded = json_decode($rawResponse, true);
         if (!is_array($decoded) || json_last_error() !== JSON_ERROR_NONE) {
-            Log::error('EPayV2 createOrder invalid JSON response');
+            Log::error("EPayV2 {$logTag} invalid JSON response");
             throw new \RuntimeException('支付网关返回数据格式异常');
         }
 
-        if (!isset($decoded['code']) || (int) $decoded['code'] !== 0) {
+        if (!isset($decoded['code']) || !is_scalar($decoded['code']) || (int) $decoded['code'] !== 0) {
             $gatewayMsg = isset($decoded['msg']) && is_string($decoded['msg']) ? trim($decoded['msg']) : '';
-            Log::warning('EPayV2 createOrder rejected by gateway', [
-                'code' => $decoded['code'] ?? null,
+            Log::warning("EPayV2 {$logTag} rejected by gateway", [
+                'code' => is_scalar($decoded['code'] ?? null) ? $decoded['code'] : null,
                 'msg' => $gatewayMsg,
             ]);
-            throw new \RuntimeException($gatewayMsg !== '' ? ('下单失败：' . $gatewayMsg) : '支付网关下单失败');
+            throw new \RuntimeException($gatewayMsg !== '' ? ($defaultErrorPrefix . '：' . $gatewayMsg) : ('支付网关' . $defaultErrorPrefix));
         }
 
         if (!$this->verify($decoded)) {
-            Log::error('EPayV2 createOrder response signature verification failed', [
-                'trade_no' => $decoded['trade_no'] ?? null,
+            Log::error("EPayV2 {$logTag} response signature verification failed", [
+                'trade_no' => is_scalar($decoded['trade_no'] ?? null) ? $decoded['trade_no'] : null,
             ]);
             throw new \RuntimeException('支付网关响应验签失败');
         }
@@ -230,11 +262,13 @@ class EpayV2Client
             return false;
         }
 
-        if (isset($params['sign_type']) && strtoupper(trim((string) $params['sign_type'])) !== self::SIGN_TYPE) {
-            return false;
+        if (isset($params['sign_type'])) {
+            if (!is_scalar($params['sign_type']) || strtoupper(trim((string) $params['sign_type'])) !== self::SIGN_TYPE) {
+                return false;
+            }
         }
 
-        if (!isset($params['timestamp']) || !preg_match('/^\d{10}$/', (string) $params['timestamp'])) {
+        if (!isset($params['timestamp']) || !is_scalar($params['timestamp']) || !preg_match('/^\d{10}$/', (string) $params['timestamp'])) {
             return false;
         }
 
@@ -242,12 +276,13 @@ class EpayV2Client
             return false;
         }
 
-        $signStr = $params['sign'];
-        $rawSign = base64_decode($signStr, true);
-        if ($rawSign === false && str_contains($signStr, ' ')) {
-            // 兼容部分反向代理未正确编码 GET 查询串中 "+" 导致被还原为空格的场景
-            $rawSign = base64_decode(str_replace(' ', '+', $signStr), true);
+        // 兼容部分反向代理未正确编码 GET 查询串中 "+" 导致被还原为空格的场景
+        // 注意：PHP 的 base64_decode($s, true) 在严格模式下也会静默跳过空格，因此必须在解码前先还原 "+"
+        $signStr = trim($params['sign']);
+        if (str_contains($signStr, ' ')) {
+            $signStr = str_replace(' ', '+', $signStr);
         }
+        $rawSign = base64_decode($signStr, true);
         if ($rawSign === false || $rawSign === '') {
             return false;
         }
@@ -297,7 +332,39 @@ class EpayV2Client
     }
 
     /**
-     * 将元为单位的金额字符串精确解析为分（避免浮点精度误差）
+     * 提取规范化的 HTTP(S) Origin（用于严格收敛 CSP form-action 等响应头）
+     */
+    public static function extractOrigin(string $url): ?string
+    {
+        if (!self::isSafeRedirectUrl($url, false)) {
+            return null;
+        }
+
+        $parts = parse_url(trim($url));
+        if (!is_array($parts)) {
+            return null;
+        }
+
+        $scheme = strtolower((string) ($parts['scheme'] ?? ''));
+        $host = strtolower((string) ($parts['host'] ?? ''));
+        if (!in_array($scheme, ['https', 'http'], true) || $host === '' || preg_match('/[\s;\'"<>]/', $host)) {
+            return null;
+        }
+
+        $portSuffix = '';
+        if (isset($parts['port'])) {
+            $port = (int) $parts['port'];
+            if ($port < 1 || $port > 65535) {
+                return null;
+            }
+            $portSuffix = ':' . $port;
+        }
+
+        return "{$scheme}://{$host}{$portSuffix}";
+    }
+
+    /**
+     * 将元为单位的金额字符串精确解析为分（避免浮点精度误差及整数溢出）
      */
     public static function parseMoneyToCents(string $money): ?int
     {
@@ -306,10 +373,21 @@ class EpayV2Client
             return null;
         }
 
-        $yuan = (int) $matches[1];
         $fen = isset($matches[2]) ? (int) str_pad($matches[2], 2, '0', STR_PAD_RIGHT) : 0;
+        $yuanStr = ltrim($matches[1], '0');
+        if ($yuanStr === '') {
+            $yuanStr = '0';
+        }
 
-        return ($yuan * 100) + $fen;
+        $maxYuanStr = (string) intdiv(PHP_INT_MAX - $fen, 100);
+        if (
+            strlen($yuanStr) > strlen($maxYuanStr)
+            || (strlen($yuanStr) === strlen($maxYuanStr) && strcmp($yuanStr, $maxYuanStr) > 0)
+        ) {
+            return null;
+        }
+
+        return ((int) $yuanStr * 100) + $fen;
     }
 
     /**
@@ -402,43 +480,69 @@ class EpayV2Client
             return ['resolve_entry' => null];
         }
 
-        $ips = [];
+        $ipv4List = [];
+        $ipv6List = [];
         $recordsA = @dns_get_record($host, DNS_A) ?: [];
         foreach ($recordsA as $record) {
             if (!empty($record['ip']) && is_string($record['ip'])) {
-                $ips[] = $record['ip'];
+                $ipv4List[] = $record['ip'];
+            }
+        }
+
+        // Alpine/musl 环境下 dns_get_record(DNS_A) 遇到 CDN CNAME 偶发返回空数组；
+        // 只要 IPv4 列表为空，都必须通过 gethostbynamel() 补全 IPv4，避免在纯 IPv4 服务器上误落到 IPv6 导致 0ms 连接失败
+        if (empty($ipv4List)) {
+            $fallbackIpv4s = @gethostbynamel($host);
+            if (is_array($fallbackIpv4s)) {
+                foreach ($fallbackIpv4s as $ip) {
+                    if (is_string($ip) && filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) !== false) {
+                        $ipv4List[] = $ip;
+                    }
+                }
             }
         }
 
         $recordsAAAA = @dns_get_record($host, DNS_AAAA) ?: [];
         foreach ($recordsAAAA as $record) {
             if (!empty($record['ipv6']) && is_string($record['ipv6'])) {
-                $ips[] = $record['ipv6'];
+                $ipv6List[] = $record['ipv6'];
             }
         }
 
-        if (empty($ips)) {
+        if (empty($ipv4List) && empty($ipv6List)) {
             $fallbackIp = gethostbyname($host);
             if ($fallbackIp !== $host && filter_var($fallbackIp, FILTER_VALIDATE_IP) !== false) {
-                $ips[] = $fallbackIp;
+                if (str_contains($fallbackIp, ':')) {
+                    $ipv6List[] = $fallbackIp;
+                } else {
+                    $ipv4List[] = $fallbackIp;
+                }
             }
         }
 
-        if (empty($ips)) {
+        $allIps = array_values(array_unique(array_merge($ipv4List, $ipv6List)));
+        if (empty($allIps)) {
             throw new \RuntimeException('无法解析支付网关域名');
         }
 
-        foreach ($ips as $ip) {
+        foreach ($allIps as $ip) {
             if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) === false) {
                 throw new \InvalidArgumentException('支付网关域名解析到了不允许的私网或保留 IP');
             }
         }
 
-        $pinnedIp = $ips[0];
-        $formattedIp = str_contains($pinnedIp, ':') ? "[{$pinnedIp}]" : $pinnedIp;
+        // 优先使用全部合法 IPv4 列表（cURL CURLOPT_RESOLVE 支持逗号分隔多 IP 自动容灾回退），
+        // 避免纯 IPv4 服务器偶发固定到 IPv6 或单 CDN 节点抖动导致下单失败。
+        $preferredIps = !empty($ipv4List)
+            ? array_values(array_unique($ipv4List))
+            : array_values(array_unique($ipv6List));
+        $formattedIps = array_map(
+            static fn (string $ip): string => str_contains($ip, ':') ? "[{$ip}]" : $ip,
+            array_slice($preferredIps, 0, 8)
+        );
 
         return [
-            'resolve_entry' => "{$host}:{$port}:{$formattedIp}",
+            'resolve_entry' => "{$host}:{$port}:" . implode(',', $formattedIps),
         ];
     }
 }
