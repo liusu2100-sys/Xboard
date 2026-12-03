@@ -46,6 +46,8 @@
           </div>
         </div>
 
+        <CaptchaWidget ref="captchaRef" :config="auth.guestConfig" action="register" />
+
         <button type="submit" class="btn btn--primary btn--lg w-full" :disabled="loading">
           <span v-if="loading" class="anim-spin" style="display:inline-block">⟳</span>
           <span v-else>注 册</span>
@@ -64,6 +66,7 @@
 import { ref, computed, onMounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import Icon from '@/components/ui/Icon.vue'
+import CaptchaWidget from '@/components/ui/CaptchaWidget.vue'
 import { guestEntry } from '@/views/home/guestEntry.js'
 import { useAuthStore } from '@/stores/auth'
 import { useAppStore } from '@/stores/app'
@@ -85,6 +88,7 @@ const form = ref({
 
 const loading = ref(false)
 const countdown = ref(0)
+const captchaRef = ref(null)
 const needVerify = computed(() => Number(auth.guestConfig?.is_email_verify || 0) === 1)
 const inviteRequired = computed(() => Number(auth.guestConfig?.is_invite_force || 0) === 1)
 
@@ -93,7 +97,7 @@ onMounted(async () => {
     form.value.invite_code = route.query.code
     auth.recordInvitePv(route.query.code).catch(() => {})
   }
-  await auth.fetchGuestConfig().catch(() => {})
+  await auth.fetchGuestConfig(true).catch(() => {})
 })
 
 async function sendCode() {
@@ -101,8 +105,17 @@ async function sendCode() {
     app.showToast('请先输入邮箱', 'warning')
     return
   }
+  let captchaPayload = {}
+  if (captchaRef.value) {
+    try {
+      captchaPayload = await captchaRef.value.getPayload()
+    } catch (e) {
+      app.showToast(e.message || '请先完成下方人机安全验证', 'warning')
+      return
+    }
+  }
   try {
-    await auth.sendVerifyCode(form.value.email)
+    await auth.sendVerifyCode(form.value.email, captchaPayload)
     app.showToast('验证码已发送', 'success')
     countdown.value = 60
     const timer = setInterval(() => {
@@ -111,17 +124,32 @@ async function sendCode() {
     }, 1000)
   } catch (e) {
     app.showToast(e.message || '发送失败', 'error')
+  } finally {
+    // Turnstile / reCAPTCHA 令牌单次有效，发送验证码消耗后自动重置以便注册提交
+    if (Object.keys(captchaPayload).length > 0) {
+      captchaRef.value?.reset()
+    }
   }
 }
 
 async function handleRegister() {
   if (loading.value) return
+  let captchaPayload = {}
+  if (captchaRef.value) {
+    try {
+      captchaPayload = await captchaRef.value.getPayload()
+    } catch (e) {
+      app.showToast(e.message || '请先完成人机安全验证', 'warning')
+      return
+    }
+  }
   loading.value = true
   try {
-    await auth.register(form.value)
+    await auth.register({ ...form.value, ...captchaPayload })
     app.showToast('注册成功', 'success')
     router.push('/')
   } catch (e) {
+    captchaRef.value?.reset()
     app.showToast(e.message || '注册失败', 'error')
   } finally {
     loading.value = false

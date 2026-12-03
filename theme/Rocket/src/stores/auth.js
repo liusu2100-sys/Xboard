@@ -19,8 +19,8 @@ export const useAuthStore = defineStore('auth', () => {
     localStorage.setItem('auth_token', data.auth_data)
   }
 
-  async function login(email, password) {
-    const data = await authApi.login({ email, password })
+  async function login(email, password, extra = {}) {
+    const data = await authApi.login({ email, password, ...extra })
     saveAuthData(data)
     return data
   }
@@ -41,12 +41,12 @@ export const useAuthStore = defineStore('auth', () => {
     return await authApi.forget(form)
   }
 
-  async function sendVerifyCode(email) {
-    return await authApi.sendEmailVerify({ email })
+  async function sendVerifyCode(email, extra = {}) {
+    return await authApi.sendEmailVerify({ email, ...extra })
   }
 
-  async function fetchGuestConfig() {
-    if (guestConfig.value) return guestConfig.value
+  async function fetchGuestConfig(force = false) {
+    if (guestConfig.value && !force) return guestConfig.value
     guestConfig.value = await authApi.getGuestConfig()
     return guestConfig.value
   }

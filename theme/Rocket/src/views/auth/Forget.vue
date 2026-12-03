@@ -33,6 +33,7 @@
             <input v-model="form.password" type="password" placeholder="请输入新密码" required minlength="8" />
           </div>
         </div>
+        <CaptchaWidget ref="captchaRef" :config="auth.guestConfig" action="forget" />
         <button type="submit" class="btn btn--primary btn--lg w-full" :disabled="loading">
           <span v-if="loading" class="anim-spin" style="display:inline-block">⟳</span>
           <span v-else>重置密码</span>
@@ -44,9 +45,10 @@
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import Icon from '@/components/ui/Icon.vue'
+import CaptchaWidget from '@/components/ui/CaptchaWidget.vue'
 import { guestEntry } from '@/views/home/guestEntry.js'
 import { useAuthStore } from '@/stores/auth'
 import { useAppStore } from '@/stores/app'
@@ -60,15 +62,34 @@ const app = useAppStore()
 const form = ref({ email: '', email_code: '', password: '' })
 const loading = ref(false)
 const countdown = ref(0)
+const captchaRef = ref(null)
+
+onMounted(() => {
+  auth.fetchGuestConfig(true).catch(() => {})
+})
 
 async function sendCode() {
   if (!form.value.email) return app.showToast('请先输入邮箱', 'warning')
+  let captchaPayload = {}
+  if (captchaRef.value) {
+    try {
+      captchaPayload = await captchaRef.value.getPayload()
+    } catch (e) {
+      return app.showToast(e.message || '请先完成下方人机安全验证', 'warning')
+    }
+  }
   try {
-    await auth.sendVerifyCode(form.value.email)
+    await auth.sendVerifyCode(form.value.email, captchaPayload)
     app.showToast('验证码已发送', 'success')
     countdown.value = 60
     const t = setInterval(() => { if (--countdown.value <= 0) clearInterval(t) }, 1000)
-  } catch (e) { app.showToast(e.message, 'error') }
+  } catch (e) {
+    app.showToast(e.message || '发送失败', 'error')
+  } finally {
+    if (Object.keys(captchaPayload).length > 0) {
+      captchaRef.value?.reset()
+    }
+  }
 }
 
 async function handleReset() {

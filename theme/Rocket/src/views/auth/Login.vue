@@ -31,6 +31,8 @@
           </div>
         </div>
 
+        <CaptchaWidget ref="captchaRef" :config="auth.guestConfig" action="login" />
+
         <button type="submit" class="btn btn--primary btn--lg w-full" :disabled="loading">
           <span v-if="loading" class="anim-spin" style="display:inline-block">⟳</span>
           <span v-else>登 录</span>
@@ -50,6 +52,7 @@
 import { ref, computed, onMounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import Icon from '@/components/ui/Icon.vue'
+import CaptchaWidget from '@/components/ui/CaptchaWidget.vue'
 import { guestEntry } from '@/views/home/guestEntry.js'
 import { useAuthStore } from '@/stores/auth'
 import { useAppStore } from '@/stores/app'
@@ -67,6 +70,7 @@ const siteTitle = computed(() => window.settings?.title || 'Xboard')
 const form = ref({ email: '', password: '' })
 const showPwd = ref(false)
 const loading = ref(false)
+const captchaRef = ref(null)
 
 function normalizeRedirect(redirect) {
   if (!redirect || redirect === 'dashboard') return '/'
@@ -75,13 +79,23 @@ function normalizeRedirect(redirect) {
 
 async function handleLogin() {
   if (loading.value) return
+  let captchaPayload = {}
+  if (captchaRef.value) {
+    try {
+      captchaPayload = await captchaRef.value.getPayload()
+    } catch (e) {
+      app.showToast(e.message || '请先完成人机安全验证', 'warning')
+      return
+    }
+  }
   loading.value = true
   try {
-    await auth.login(form.value.email, form.value.password)
+    await auth.login(form.value.email, form.value.password, captchaPayload)
     app.showToast('登录成功', 'success')
     const redirect = normalizeRedirect(route.query.redirect)
     router.push(redirect)
   } catch (e) {
+    captchaRef.value?.reset()
     app.showToast(e.message || '登录失败', 'error')
   } finally {
     loading.value = false
@@ -103,6 +117,7 @@ async function handleTokenLogin() {
 }
 
 onMounted(() => {
+  auth.fetchGuestConfig(true).catch(() => {})
   handleTokenLogin()
 })
 </script>
